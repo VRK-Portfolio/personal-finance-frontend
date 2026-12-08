@@ -1,0 +1,13 @@
+@layer components {
+    .input, .input-group {
+        @apply h-10 shadow-none border rounded-sm dark:border-gray-600 border-gray-200;
+    }
+
+    .input {
+        @apply border-gray-300;
+    }
+
+    .input[data-invalid="true"], .input-group[data-invalid="true"] {
+        @apply border-0
+    }
+}

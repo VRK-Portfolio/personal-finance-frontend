@@ -1,0 +1,13 @@
+@layer components {
+    .dropdown__popover {
+        @apply rounded-md;
+
+        .dropdown__menu {
+            @apply p-1;
+        }
+
+        .menu-item {
+            @apply rounded-md
+        }
+    }
+}

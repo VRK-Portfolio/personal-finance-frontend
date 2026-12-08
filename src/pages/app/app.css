@@ -1,0 +1,19 @@
+@reference './../../index.css';
+
+@layer components {
+    .pg-app {
+        @apply flex flex-col min-h-screen bg-gray-200;
+
+        .pg-app-content {
+            @apply flex flex-1;
+
+            .pg-app-sidebar {
+                @apply w-64 bg-gray-50 dark:bg-gray-800;
+            }
+
+            .pg-app-main {
+                @apply flex-1 p-4;
+            }
+        }
+    }
+}

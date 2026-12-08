@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1188" height="852" viewBox="55 403 594 426" role="img" aria-labelledby="title description">
+<title id="title">Ledger login and signup dashboard-preview illustration</title>
+<desc id="description">The original shared November overview card only, extracted from the Spectrum-based login and signup mockups. Fictional INR data.</desc>
+<style>
+svg{font-size:16px}text{font-family:'Source Sans 3','Source Sans Pro','Helvetica Neue',Arial,sans-serif;fill:#292929}
+.muted{fill:#626262}.blue{fill:#0265dc}.small{font-size:14px}.section{font-size:22px;font-weight:700;letter-spacing:-.2px}.line{stroke:#dedede;stroke-width:1}.panel{fill:#fff;stroke:#e1e1e1;stroke-width:1}
+</style>
+<g id="dashboard-preview">
+<rect x="56" y="404" width="592" height="424" rx="16" class="panel" /><text x="80" y="443" class="section">November overview</text><text x="80" y="470" class="small muted">Illustrative preview · fictional INR data</text><path d="M80 492h544" class="line" />
+<text x="80" y="525" class="small muted">Recorded income</text><text x="80" y="564" font-size="28" font-weight="700">₹1,20,000</text><text x="375" y="525" class="small muted">Recorded expenses</text><text x="375" y="564" font-size="28" font-weight="700">₹68,500</text>
+<path d="M80 593h544" class="line" /><text x="80" y="627" class="small muted">Savings contributions</text><text x="80" y="666" font-size="28" font-weight="700">₹25,000</text><text x="375" y="627" class="small muted">Unallocated cash</text><text x="375" y="666" font-size="28" font-weight="700" class="blue">₹26,500</text>
+<rect x="80" y="701" width="544" height="98" rx="8" fill="#f5f5f5" /><text x="96" y="730" class="small">Income − expenses − savings contributions</text><text x="96" y="755" class="small muted">Contributions are not spending. Unallocated cash is</text><text x="96" y="778" class="small muted">monthly flow, not a bank balance.</text>
+</g>
+</svg>

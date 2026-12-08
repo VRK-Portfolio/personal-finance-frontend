@@ -1,0 +1,24 @@
+@reference './../../index.css';
+
+@layer components {
+    .pg-register {
+
+        .pg-register-form {
+            @apply bg-gray-50 dark:bg-gray-800 p-10 flex flex-col justify-center;
+        }
+
+        .pg-register-form-pre {
+            @apply text-xs uppercase;
+        }
+
+        .pg-register-form-title {
+            @apply text-2xl font-bold mb-0;
+        }
+        .pg-register-form-sub-title {
+            @apply text-base text-gray-600 dark:text-gray-300;
+        }
+        form {
+            @apply my-10
+        } 
+    }
+}

@@ -1,0 +1,11 @@
+@reference '../../index.css';
+
+@layer components {
+    .cmp-auth-sidebar {
+        @apply bg-blue-200 dark:bg-gray-900 h-screen px-10 py-10 hidden lg:flex flex-col justify-between md:justify-center;
+
+        .cmp-auth-sidebar-illustration {
+            @apply my-5 w-3/4 h-auto;
+        }
+    }
+}

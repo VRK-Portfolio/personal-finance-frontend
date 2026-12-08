@@ -1,0 +1,8 @@
+@import "tailwindcss";
+@import "@heroui/styles"; 
+@import "./styles/typography.css";
+@import './styles/input.css';
+@import './styles/button.css';
+@import './styles/dropdown.css';
+@import './styles/toast.css';
+@import './styles/common.css';

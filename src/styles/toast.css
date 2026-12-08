@@ -1,0 +1,5 @@
+@layer components {
+    .toast {
+        @apply rounded-md;
+    }
+}

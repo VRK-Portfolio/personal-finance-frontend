@@ -1,0 +1,9 @@
+@layer components {
+    hr {
+        @apply my-5 border-t border-gray-300 dark:border-gray-600;
+    }
+
+    .spinner-white {
+        @apply text-white;
+    }
+}
