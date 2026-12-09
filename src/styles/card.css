@@ -1,0 +1,5 @@
+@layer components {
+    .card {
+        @apply bg-white p-4 rounded-md shadow-md dark:bg-gray-800;
+    }
+}

@@ -1,14 +1,25 @@
+import { Typography } from '@heroui/react';
+import './admin-sidebar.css'
+import { NavLink } from "react-router";
+import { adminSidebarLinks } from './sidebar';
 const AdminSidebar = () => {
     return (
         <aside className="cmp-admin-sidebar">
+            <Typography type='body-xs' className="cmp-admin-sidebar-title">My Finance</Typography>
             <nav>
-                <ul>
-                    <li>
-                        <a href="/app/dashboard">Dashboard</a>
-                    </li>
-                    <li>
-                        <a href="/app/profile">Profile</a>
-                    </li>
+                <ul className="cmp-admin-sidebar-nav">
+                    {
+                        adminSidebarLinks.map(link => (
+                            <li key={link.to}>
+                                <NavLink to={link.to} className={({ isActive }) => isActive ? 'active' : ''}>
+                                    {
+                                        <link.icon size={16} />
+                                    }
+                                    {link.label}
+                                </NavLink>
+                            </li>
+                        ))
+                    }
                 </ul>
             </nav>
         </aside>

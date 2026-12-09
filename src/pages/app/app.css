@@ -2,7 +2,7 @@
 
 @layer components {
     .pg-app {
-        @apply flex flex-col min-h-screen bg-gray-200;
+        @apply flex flex-col min-h-screen bg-gray-200 dark:bg-gray-950;
 
         .pg-app-content {
             @apply flex flex-1;

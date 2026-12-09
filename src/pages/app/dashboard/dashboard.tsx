@@ -2,19 +2,23 @@ import { toast } from "@heroui/react/toast";
 import { useProfile } from "../../../hooks/profile.hook";
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { BadgeCheck } from "lucide-react";
 
 export function Dashboard() {
     const {getProfile} = useProfile();
     const location = useLocation();
     const navigate = useNavigate();
     const toastShown = useRef(false);
+
     useEffect(() => {
       if(getProfile && !toastShown.current && location.state?.loginSuccess) {
         toastShown.current = true;
         const loginToast = toast("Login Successful", {
             description: `Welcome back, ${getProfile?.fullName}! Let’s set up your first audit and log your income and expenses`,
             variant: "success",
-            timeout: 3000,
+            indicator: <BadgeCheck />,
+
+            timeout: 5000,
             actionProps: {
                 onClick: () => {
                     toast.close(loginToast);
@@ -36,6 +40,7 @@ export function Dashboard() {
         })
     }
     }, [getProfile, location, navigate])
+
 
   return <div>Dashboard</div>;
 }

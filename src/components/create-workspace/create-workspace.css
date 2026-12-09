@@ -1,0 +1,25 @@
+@reference '../../index.css';
+
+@layer components {
+    .cmp-create-workspace {
+        .cmp-create-workspace-header {
+            @apply mb-4 flex flex-col justify-center items-center gap-2;
+
+            h2 {
+                @apply mb-0
+            }
+
+            p {
+                @apply text-gray-500;
+            }
+        }
+
+        .cmp-create-workspace-icon {
+            @apply bg-blue-400 p-2 rounded-md text-white;
+        }
+
+        .cmp-create-workspace-form {
+            @apply flex flex-col gap-4;
+        }
+    }
+}

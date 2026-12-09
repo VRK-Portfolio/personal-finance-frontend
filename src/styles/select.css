@@ -1,0 +1,14 @@
+@layer components {
+    .select__trigger {
+        @apply border border-gray-300 rounded-sm p-2 shadow-none dark:border-gray-600;
+    }
+    .select__popover {
+        @apply rounded-sm p-0;
+        .list-box {
+            @apply rounded-sm p-0
+        }
+        .list-box-item {
+            @apply rounded-none
+        }
+    }
+}

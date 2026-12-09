@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import "./auth-sidebar.css";
+import { Typography } from "@heroui/react";
 
 const AuthSideBar = () => {
     return (
@@ -11,15 +12,15 @@ const AuthSideBar = () => {
                 </Link>
             </div>
             <div className="cmp-auth-sidebar-content">
-                <h1 className="cmp-auth-sidebar-title">Your Money. <br /> More perspective.</h1>
-                <p className="cmp-auth-sidebar-description">
+                <Typography type="h1" className="cmp-auth-sidebar-title">Your Money. <br /> More perspective.</Typography>
+                <Typography  className="cmp-auth-sidebar-description">
                     Income, spending and savings - <br /> a clearer picture, one month at a time.
-                </p>
+                </Typography>
             </div>
             <img className="cmp-auth-sidebar-illustration" src="/registration-preview.svg" alt="Register Illustration" width="300" height="200" />
             <div className="cmp-auth-sidebar-footer">
-                <h5 className="mb-0 font-bold">Build a habit of financial clarity</h5>
-                <p className="text-sm">Start with the records. Make room for reflection</p>
+                <Typography type="h5" className="mb-0 font-bold">Build a habit of financial clarity</Typography>
+                <Typography className="text-sm">Start with the records. Make room for reflection</Typography>
             </div>
         </div>
     );
