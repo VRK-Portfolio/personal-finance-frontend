@@ -1,0 +1,53 @@
+@reference './../../../index.css';
+
+@layer components {
+    .cmp-admin-header {
+        @apply sticky top-0 z-30 grid h-16 grid-cols-1 border-b border-gray-200 bg-white/95 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95;
+
+        .container {
+            @apply flex min-w-full flex-1 flex-row items-center justify-between gap-3 px-4 sm:px-6;
+        }
+        img {
+            @apply h-8 w-25;
+        }
+
+        .cmp-admin-header__nav {
+            @apply flex flex-row items-center gap-2 sm:gap-3;
+        }
+
+        .cmp-admin-header__workspace {
+            @apply mr-auto min-w-0 lg:mr-0;
+        }
+
+        .cmp-admin-header__workspace-trigger {
+            @apply flex min-h-11 max-w-full items-center gap-2 rounded-xl text-sm font-semibold focus-visible:outline-2 focus-visible:outline-blue-500 lg:max-w-72 lg:px-3 lg:py-1 lg:font-normal;
+        }
+
+        .cmp-admin-header__workspace-icon {
+            @apply flex size-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300 lg:size-auto lg:bg-transparent lg:text-inherit;
+        }
+
+        .cmp-admin-header__workspace-caption {
+            @apply mb-0.5 block text-[9px] font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400 lg:hidden;
+        }
+
+        .cmp-admin-header__theme,
+        .cmp-admin-header__account {
+            @apply flex size-11 shrink-0 items-center justify-center rounded-full lg:size-10;
+        }
+
+        @media (max-width: 1023px) {
+            height: calc(3.5rem + env(safe-area-inset-top, 0px));
+            padding-top: env(safe-area-inset-top, 0px);
+
+            .container {
+                padding-left: max(1rem, env(safe-area-inset-left, 0px));
+                padding-right: max(1rem, env(safe-area-inset-right, 0px));
+            }
+
+            .cmp-admin-header__nav {
+                @apply gap-1;
+            }
+        }
+    }
+}

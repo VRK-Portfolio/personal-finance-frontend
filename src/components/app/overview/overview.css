@@ -1,0 +1,9 @@
+@reference './../../../index.css';
+
+@layer components {
+    .cmp-overview {
+        h3 {
+            @apply mb-0;
+        }
+    }
+}

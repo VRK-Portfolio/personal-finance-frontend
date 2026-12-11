@@ -1,0 +1,22 @@
+@reference './../../../index.css';
+
+@layer components {
+    .cmp-admin-sidebar {
+        @apply sticky top-16 w-56 bg-white p-3 dark:bg-gray-900;
+
+        .cmp-admin-sidebar-nav {
+            @apply flex flex-col gap-1;
+        }
+
+        .cmp-admin-sidebar-title {
+            @apply mb-4 mt-3 block px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-gray-400 dark:text-gray-500;
+        }
+        a {
+            @apply flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-gray-600 transition-colors dark:text-gray-400;
+            @apply hover:bg-gray-50 hover:text-gray-950 focus-visible:outline-2 focus-visible:outline-blue-500 dark:hover:bg-gray-800 dark:hover:text-gray-100;
+            &.active {
+                @apply bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300;
+            }
+        }
+    }
+}

@@ -1,0 +1,48 @@
+@reference "../../../index.css";
+
+@layer components {
+    .cmp-mobile-nav {
+        @apply fixed inset-x-0 bottom-0 z-30 border-t border-gray-200/80 bg-white/95 px-2 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95 lg:hidden;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        padding-left: max(0.5rem, env(safe-area-inset-left, 0px));
+        padding-right: max(0.5rem, env(safe-area-inset-right, 0px));
+        box-shadow: 0 -4px 24px rgb(15 23 42 / 4%);
+    }
+
+    .cmp-mobile-nav__items {
+        @apply grid h-17 grid-cols-5 items-stretch;
+    }
+
+    .cmp-mobile-nav__link {
+        @apply flex h-full min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-semibold text-gray-500 transition-colors disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-400;
+        @apply hover:text-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:hover:text-blue-300;
+    }
+
+    .cmp-mobile-nav__link.active {
+        @apply text-blue-700 dark:text-blue-300;
+    }
+
+    .cmp-mobile-nav__icon {
+        @apply flex h-8 w-12 items-center justify-center rounded-xl;
+    }
+
+    .cmp-mobile-nav__link.active:not(.cmp-mobile-nav__link--center) .cmp-mobile-nav__icon {
+        @apply bg-blue-50 dark:bg-blue-950;
+    }
+
+    .cmp-mobile-nav__link--center .cmp-mobile-nav__icon {
+        @apply -mt-3 mb-1 size-12 rounded-2xl bg-blue-700 text-white shadow-md shadow-blue-700/20;
+    }
+
+    .cmp-mobile-nav__menu-link {
+        @apply flex min-h-14 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-gray-200 dark:hover:bg-gray-800;
+    }
+
+    .cmp-mobile-nav__menu-link.active {
+        @apply bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300;
+    }
+
+    .cmp-mobile-nav__menu-icon {
+        @apply flex size-10 shrink-0 items-center justify-center rounded-xl bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300;
+    }
+}

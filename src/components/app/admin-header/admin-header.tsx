@@ -1,20 +1,19 @@
 import { Link, useNavigate } from "react-router"
 import './admin-header.css'
-import { Avatar, Button, Dropdown, Modal, toast } from "@heroui/react"
-import { useLogout } from "../../hooks/login.hook"
-import { CircleExclamationPoint, LogOut, Moon, UserCog, Sun, Plus, ChevronDown, Building2 } from "lucide-react"
+import { Avatar, Button, Dropdown, toast } from "@heroui/react"
+import { useLogout } from "../../../hooks/login.hook"
+import { CircleExclamationPoint, LogOut, Moon, UserCog, Sun, ChevronDown, Building2 } from "lucide-react"
 import { useEffect, useState } from "react"
-import { useProfile } from "../../hooks/profile.hook"
-import { CreateWorkspace } from "../create-workspace/create-workspace"
-import { useWorkspace } from "../../hooks/workspace.hook"
+import { useProfile } from "../../../hooks/profile.hook"
+import { useGetSelectedWorkspace, useWorkspace } from "../../../hooks/workspace.hook"
 export const AdminHeader = () => {
     const { onLogout, isPending, error } = useLogout();
-    const { workspaceData } = useWorkspace();
+    const { setSelectedWorkspaceIdFromHook } = useGetSelectedWorkspace();
+    const { workspaceData } = useWorkspace();   
     const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
     const selectedWorkspace = workspaceData?.find((workspace) => workspace.id === selectedWorkspaceId) ?? workspaceData?.[0];
     const [isDarkMode, setIsDarkMode] = useState(() => localStorage.getItem("theme") === "dark");
     const { getProfile } = useProfile();
-    const [isModalOpen, setIsModalOpen] = useState(false);
     const navigate = useNavigate();
     useEffect(() => {
         document.documentElement.classList.toggle("dark", isDarkMode);
@@ -61,22 +60,25 @@ export const AdminHeader = () => {
         <>
             <header className="cmp-admin-header">
                 <div className="container">
-                    <Link to="/app/dashboard">
+                    <Link to="/app/dashboard" aria-label="Ledger home" className={workspaceData?.length ? "hidden lg:block" : ""}>
                         <img src="/logo.png" alt="Logo" className="dark:hidden" />
                         <img src="/logo-dark.png" alt="Logo" className="hidden dark:block" />
                     </Link>
-                    <nav>
+                    <nav aria-label="Account and workspace" className={workspaceData?.length ? "min-w-0 flex-1 lg:flex-none" : ""}>
                         <ul className="cmp-admin-header__nav">
                             {
                                 !!workspaceData?.length && (
-                                    <li>
+                                    <li className="cmp-admin-header__workspace">
                                         <Dropdown>
                                             <Dropdown.Trigger
                                                 aria-label={`Select workspace: ${selectedWorkspace?.name}`}
-                                                className="flex items-center gap-2 rounded-lg px-3 py-1 text-sm hover:bg-gray-100 dark:hover:bg-gray-800"
+                                                className="cmp-admin-header__workspace-trigger"
                                             >
-                                                <Building2 size={16} className="shrink-0" />
-                                                <span className="max-w-24 truncate sm:max-w-48">{selectedWorkspace?.name}</span>
+                                                <span className="cmp-admin-header__workspace-icon"><Building2 size={18} aria-hidden="true" /></span>
+                                                <span className="min-w-0 text-left">
+                                                    <span className="cmp-admin-header__workspace-caption">Your workspace</span>
+                                                    <span className="block truncate">{selectedWorkspace?.name}</span>
+                                                </span>
                                                 <ChevronDown size={16} className="shrink-0" />
                                             </Dropdown.Trigger>
                                             <Dropdown.Popover>
@@ -91,17 +93,16 @@ export const AdminHeader = () => {
                                                                 key={workspace.id}
                                                                 id={workspace.id}
                                                                 textValue={workspace.name}
-                                                                onAction={() => setSelectedWorkspaceId(workspace.id)}
+                                                                onAction={() => {
+                                                                    setSelectedWorkspaceId(workspace.id);
+                                                                    setSelectedWorkspaceIdFromHook(workspace.id)
+                                                                }}
                                                             >
                                                                 {workspace.name}
                                                                 <Dropdown.ItemIndicator />
                                                             </Dropdown.Item>
                                                         ))
                                                     }
-                                                    <Dropdown.Item id="create-workspace" textValue="Create Workspace" onAction={() => setIsModalOpen(true)}>
-                                                        <Plus size={16} />
-                                                        Create Workspace
-                                                    </Dropdown.Item>
                                                 </Dropdown.Menu>
                                             </Dropdown.Popover>
                                         </Dropdown>
@@ -109,7 +110,7 @@ export const AdminHeader = () => {
                                 )
                             }
                             <li>
-                                <Button className="rounded-full w-10 " isIconOnly aria-label="Toggle dark mode" variant="ghost" onClick={toggleTheme}>
+                                <Button className="cmp-admin-header__theme" isIconOnly aria-label="Toggle dark mode" variant="tertiary" onClick={toggleTheme}>
                                     {
                                         isDarkMode ? <Sun size={16} className="text-white" /> : <Moon size={16} className="text-black" />
                                     }
@@ -117,17 +118,15 @@ export const AdminHeader = () => {
                             </li>
                             <li>
                                 <Dropdown>
-                                    <Dropdown.Trigger>
-                                        <Avatar>
+                                    <Dropdown.Trigger aria-label="Account menu" className="cmp-admin-header__account">
+                                        <Avatar className="size-9 text-sm lg:size-8">
                                             {getInitials()}
                                         </Avatar>
                                     </Dropdown.Trigger>
                                     <Dropdown.Popover>
-                                        <Dropdown.Menu>
-                                            <Dropdown.Item>
-                                                <Link to="/app/profile" className="flex flex-row gap-3">
-                                                    <UserCog size={16} />Profile
-                                                </Link>
+                                        <Dropdown.Menu aria-label="Account">
+                                            <Dropdown.Item textValue="Profile" onAction={() => navigate("/app/profile")}>
+                                                <UserCog size={16} />Profile
                                             </Dropdown.Item>
                                             <Dropdown.Item onClick={handleLogout} isDisabled={isPending}>
                                                 <LogOut size={16} />Logout
@@ -140,17 +139,6 @@ export const AdminHeader = () => {
                     </nav>
                 </div>
             </header>
-            <Modal isOpen={isModalOpen} onOpenChange={setIsModalOpen}>
-                <Modal.Backdrop>
-                    <Modal.Container>
-                        <Modal.Dialog aria-label="Create workspace">
-                            <Modal.Body>
-                                <CreateWorkspace onSuccess={() => setIsModalOpen(false)} />
-                            </Modal.Body>
-                        </Modal.Dialog>
-                    </Modal.Container>
-                </Modal.Backdrop>
-            </Modal>
         </>
     )
 }

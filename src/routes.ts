@@ -3,7 +3,6 @@ import { ProtectedLayout } from './pages/app/app'
 import Home from './pages/home/Home'
 import Login from './pages/login/Login'
 import Register from './pages/register/register'
-import { Dashboard } from './pages/app/dashboard/dashboard'
 import axios from 'axios'
 import { API_BASE_URL } from './libs/api'
 
@@ -17,8 +16,36 @@ export const routes: RouteObject[] = [
     path: '/app',
     children: [
       {
+          path: 'profile',
+          lazy: () => import('./pages/app/profile/Profile').then(mod => ({ Component: mod.Profile }))
+      },
+      {
           path: 'dashboard',
-          Component: Dashboard
+          lazy: () => import('./pages/app/dashboard/dashboard').then(mod => ({ Component: mod.Dashboard }))
+      },
+      {
+          path: 'workspaces',
+          lazy: () => import('./pages/app/workspace/Workspace').then(mod => ({ Component: mod.default }))
+      },
+      {
+          path: 'members',
+          lazy: () => import('./pages/app/members/Members').then(mod => ({ Component: mod.Members }))
+      },
+      {
+          path: 'income',
+          lazy: () => import('./pages/app/finance/Finance').then(mod => ({ Component: mod.Income }))
+      },
+      {
+          path: 'expenses',
+          lazy: () => import('./pages/app/finance/Finance').then(mod => ({ Component: mod.Expenses }))
+      },
+      {
+          path: 'savings',
+          lazy: () => import('./pages/app/finance/Finance').then(mod => ({ Component: mod.Savings }))
+      },
+      {
+          path: 'recurring',
+          lazy: () => import('./pages/app/recurring/Recurring').then(mod => ({ Component: mod.Recurring }))
       }
     ]
   }

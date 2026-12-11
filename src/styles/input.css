@@ -1,13 +1,21 @@
 @layer components {
-    .input, .input-group {
-        @apply h-10 shadow-none border rounded-sm dark:border-gray-600 border-gray-200;
+    .input, .input-group, .textarea {
+        @apply rounded-lg border border-gray-200 shadow-none dark:border-gray-600;
     }
 
-    .input {
+    .input, .input-group {
+        @apply h-10;
+    }
+
+    .textarea {
+        @apply min-h-24 resize-y;
+    }
+
+    .input, .textarea {
         @apply border-gray-300;
     }
 
-    .input[data-invalid="true"], .input-group[data-invalid="true"] {
+    .input[data-invalid="true"], .input-group[data-invalid="true"], .textarea[data-invalid="true"] {
         @apply border-0
     }
 }

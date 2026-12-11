@@ -2,17 +2,29 @@
 
 @layer components {
     .pg-app {
-        @apply flex flex-col min-h-screen bg-gray-200 dark:bg-gray-950;
+        @apply flex min-h-dvh flex-col bg-gray-50 dark:bg-gray-950;
 
         .pg-app-content {
             @apply flex flex-1;
 
             .pg-app-sidebar {
-                @apply w-64 bg-gray-50 dark:bg-gray-800;
+                @apply hidden w-56 shrink-0 border-r border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 lg:block;
             }
 
             .pg-app-main {
-                @apply flex-1 p-4;
+                @apply min-w-0 flex-1 p-4 sm:p-6 lg:p-7;
+                @media (max-width: 1023px) {
+                    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+                    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+                }
+            }
+
+            .pg-app-main--with-mobile-nav {
+                padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+
+                @media (min-width: 1024px) {
+                    padding-bottom: 1.75rem;
+                }
             }
         }
     }

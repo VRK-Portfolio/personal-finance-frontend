@@ -1,0 +1,25 @@
+@layer components {
+    .autocomplete__trigger {
+        @apply border border-gray-300 rounded-sm p-2 shadow-none dark:border-gray-600 h-10;
+    }
+    .autocomplete__popover {
+        @apply rounded-sm p-0;
+        .list-box {
+            @apply rounded-sm p-0
+        }
+        .list-box-item {
+            @apply rounded-none
+        }
+        .search-field {
+            @apply py-3;
+        }
+
+        .search-field__group {
+            @apply h-10;
+        }
+        .search-field__group {
+            @apply border border-gray-300 rounded-sm p-2 shadow-none dark:border-gray-600;
+        }
+    }
+
+}

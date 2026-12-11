@@ -1,5 +1,52 @@
 @layer components {
     .button {
-        @apply h-10 px-4 py-2 text-white rounded-sm;
+        @apply rounded-lg font-semibold;
+    }
+
+    .button--sm {
+        @apply h-9 px-3;
+    }
+
+    .button--md {
+        @apply h-10 px-4;
+    }
+
+    .button--lg {
+        @apply h-11 px-5;
+    }
+
+    .button--icon-only {
+        @apply p-0;
+    }
+
+    .button--icon-only.button--sm {
+        @apply w-9;
+    }
+
+    .button--icon-only.button--md {
+        @apply w-10;
+    }
+
+    .button--icon-only.button--lg {
+        @apply w-11;
+    }
+
+    .button--primary {
+        @apply shadow-xs;
+    }
+
+    .button--secondary {
+        --button-bg: var(--surface);
+        --button-bg-hover: var(--default);
+        --button-bg-pressed: var(--default-hover);
+        --button-fg: var(--foreground);
+        @apply border border-gray-300 shadow-xs dark:border-gray-600;
+    }
+
+    .button--tertiary {
+        --button-bg: transparent;
+        --button-bg-hover: var(--default);
+        --button-bg-pressed: var(--default-hover);
+        --button-fg: var(--foreground);
     }
 }

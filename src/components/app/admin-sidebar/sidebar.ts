@@ -1,15 +1,10 @@
-import { ArrowRightLeft, LayoutDashboard, PiggyBank, SquareArrowLeftEnter, SquareArrowRightEnter } from "lucide-react";
+import { FolderUsers, LayoutDashboard, PiggyBank, Repeat2, SquareArrowLeftEnter, SquareArrowRightEnter, Users } from "lucide-react";
 
 export const adminSidebarLinks = [
     {
         to: "/app/dashboard",
         label: "Dashboard",
         icon: LayoutDashboard
-    },
-    {
-        to: "/app/transactions",
-        label: "Transactions",
-        icon: ArrowRightLeft
     },
     {
         to: "/app/income",
@@ -25,5 +20,20 @@ export const adminSidebarLinks = [
         to: "/app/savings",
         label: "Savings",
         icon: PiggyBank
+    },
+    {
+        to: "/app/recurring",
+        label: "Recurring",
+        icon: Repeat2
+    },
+    {
+        to: "/app/workspaces",
+        label: "Workspaces",
+        icon: FolderUsers
+    },
+    {
+        to: "/app/members",
+        label: "Members",
+        icon: Users
     }
 ];

@@ -2,7 +2,6 @@ import { Button, FieldError, Form, Input, InputGroup, Label, Spinner, TextField 
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router'
-import './login.css';
 import AuthSideBar from '../../components/auth-sidebar/auth-sidebar';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -36,21 +35,21 @@ function Login() {
   }
   return (
     <>
-      <div className="pg-login">
-        <div className="grid grid-cols-1 lg:grid-cols-2 h-screen ">
+      <div className="auth-page">
+        <div className="auth-layout">
           <AuthSideBar />
 
-          <div className="pg-login-form">
-            <div className="pg-login-logo mb-10 block md:hidden">
+          <div className="auth-form-panel">
+            <div className="mb-10 block lg:hidden">
               <Link to="/">
                 <img className="dark:hidden" src="/logo.png" alt="Logo" width="150" height="100" />
                 <img className="hidden dark:block" src="/logo-dark.png" alt="Logo" width="150" height="100" />
               </Link>
             </div>
-            <p className="pg-login-form-pre">Personal Finance</p>
-            <h2 className="pg-login-form-title">Login in to Ledger</h2>
-            <p className="pg-login-form-sub-title">Welcome back. Continue with email and password.</p>
-            <Form className="flex flex-col gap-10" validationBehavior="aria" onSubmit={handleSubmit(handleOnSubmit)}>
+            <p className="app-eyebrow">Personal finance, in perspective</p>
+            <h1 className="auth-title">Welcome back</h1>
+            <p className="auth-subtitle">Sign in to Ledger to continue with your finances.</p>
+            <Form className="flex flex-col gap-5" validationBehavior="aria" onSubmit={handleSubmit(handleOnSubmit)}>
               <TextField isRequired isInvalid={!!errors.email}>
                 <Label htmlFor="email">Email</Label>
                 <Input id="email" type="email" placeholder="Enter your Email" {...register("email")} />
@@ -66,7 +65,7 @@ function Login() {
                       isIconOnly
                       aria-label={isVisible ? "Hide password" : "Show password"}
                       size="sm"
-                      variant="ghost"
+                      variant="tertiary"
                       onPress={() => setIsVisible(!isVisible)}
                     >
                       {isVisible ? <Eye className="size-4 text-gray-900 dark:text-white" /> : <EyeOff className="size-4 text-gray-900 dark:text-white" />}
@@ -78,16 +77,15 @@ function Login() {
 
               {error && <p role="alert" className="text-danger">Unable to log in. Please try again.</p>}
 
-              <Button type="submit" isDisabled={isPending}>
+              <Button type="submit" variant="primary" className="mt-2 w-full" isDisabled={isPending}>
                 {
                   isPending && <><Spinner color='success' className="spinner-white" /> Logging in...</>
                 }
                 {!isPending && "Login"}
               </Button>
             </Form>
-            <hr />
-            <p className="text-center mt-4">
-              New to Ledger? <Link to="/register" className="text-blue-500">Register <ArrowRight className="size-4 inline-block" /></Link>
+            <p className="mt-7 border-t border-gray-100 pt-5 text-center text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400">
+              New to Ledger? <Link to="/register" className="font-semibold text-blue-700 underline-offset-4 hover:underline dark:text-blue-300">Create an account <ArrowRight className="inline-block size-4" aria-hidden="true" /></Link>
             </p>
           </div>
         </div>

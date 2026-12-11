@@ -3,19 +3,19 @@
 @layer components {
     .cmp-create-workspace {
         .cmp-create-workspace-header {
-            @apply mb-4 flex flex-col justify-center items-center gap-2;
+            @apply mb-6 flex flex-col items-start justify-center gap-2;
 
             h2 {
-                @apply mb-0
+                @apply mb-0 text-xl font-semibold tracking-tight;
             }
 
             p {
-                @apply text-gray-500;
+                @apply text-sm text-gray-500 dark:text-gray-400;
             }
         }
 
         .cmp-create-workspace-icon {
-            @apply bg-blue-400 p-2 rounded-md text-white;
+            @apply mb-2 rounded-xl bg-blue-50 p-2.5 text-blue-700 dark:bg-blue-950 dark:text-blue-300;
         }
 
         .cmp-create-workspace-form {
