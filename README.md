@@ -90,6 +90,10 @@ not persist across reloads. New Financial Goals records are saved as Savings.
 ## API integration
 
 Set `VITE_API_URL` to the backend origin (for example `http://localhost:8000`).
+Local development uses `.env`; production builds (`npm run build`) use
+`.env.production`, configured for `https://auditapi.vijayrameshkumar.dev`.
+Vite embeds this value at build time, so rebuild and redeploy after changing it.
+An environment variable supplied by the build host overrides these files.
 Axios includes the HttpOnly authentication cookie. The backend must allow the
 frontend origin with credentials.
 
