@@ -210,6 +210,11 @@ Define paths and page components in `src/routes.ts`; `src/App.tsx` renders
 that configuration using `useRoutes`. Keep page UI in `src/pages/`.
 Production hosting must serve `index.html` for client-side routes such as
 `/login`, `/features`, `/budgeting-guide`, and `/about`.
+Vercel uses the root `vercel.json` SPA rewrite to serve that entry point for
+direct links and reloads, including `/register` and `/app/dashboard`.
+Use the Vite framework preset, `npm run build`, and the `dist` output directory.
+Redeploy the Vercel project after adding or changing this configuration; an
+existing deployment will continue returning host-level 404s until redeployed.
 
 Currently, two official plugins are available:
 
