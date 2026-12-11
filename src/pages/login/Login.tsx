@@ -1,7 +1,8 @@
 import { Button, FieldError, Form, Input, InputGroup, Label, Spinner, TextField } from '@heroui/react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link, useLocation, useNavigate } from 'react-router'
 import AuthSideBar from '../../components/auth-sidebar/auth-sidebar';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -12,6 +13,13 @@ function Login() {
   const [isVisible, setIsVisible] = useState(false);
   const { onSubmit, error, isPending } = useLogin(); 
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    // Clear again after protected query observers have unmounted.
+    queryClient.clear();
+  }, [queryClient]);
 
   const { register, handleSubmit, formState: { errors } } = useForm<LoginType>({
     resolver: zodResolver(loginSchema),
@@ -26,6 +34,7 @@ function Login() {
 
     if(submit.success) {
       navigate('/app/dashboard', {
+        replace: true,
         state: {
           loginSuccess: true
         }
@@ -49,6 +58,7 @@ function Login() {
             <p className="app-eyebrow">Personal finance, in perspective</p>
             <h1 className="auth-title">Welcome back</h1>
             <p className="auth-subtitle">Sign in to Ledger to continue with your finances.</p>
+            {state?.sessionExpired === true && <p role="status" className="app-notice mb-5">Your session has expired. Please log in again to continue.</p>}
             <Form className="flex flex-col gap-5" validationBehavior="aria" onSubmit={handleSubmit(handleOnSubmit)}>
               <TextField isRequired isInvalid={!!errors.email}>
                 <Label htmlFor="email">Email</Label>

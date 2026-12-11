@@ -33,13 +33,6 @@ export const AdminHeader = () => {
         });
     }, [error]);
 
-    const handleLogout = async () => {
-        const response = await onLogout();
-        if (response.success) {
-            navigate("/login");
-        }
-    };
-
     const getInitials = () => {
         const i = getProfile?.fullName.split(" ").map((name, index) => {
             if (index < 2) {
@@ -128,7 +121,7 @@ export const AdminHeader = () => {
                                             <Dropdown.Item textValue="Profile" onAction={() => navigate("/app/profile")}>
                                                 <UserCog size={16} />Profile
                                             </Dropdown.Item>
-                                            <Dropdown.Item onClick={handleLogout} isDisabled={isPending}>
+                                            <Dropdown.Item textValue="Logout" onAction={() => onLogout()} isDisabled={isPending}>
                                                 <LogOut size={16} />Logout
                                             </Dropdown.Item>
                                         </Dropdown.Menu>

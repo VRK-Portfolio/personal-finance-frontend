@@ -1,13 +1,27 @@
 import { redirect, type RouteObject } from 'react-router'
 import { ProtectedLayout } from './pages/app/app'
 import Home from './pages/home/Home'
+import SiteLayout from './pages/home/SiteLayout'
+import { About, BudgetingGuide, Features, HowItWorks, SharedWorkspaces } from './pages/home/ProjectPages'
 import Login from './pages/login/Login'
 import Register from './pages/register/register'
-import axios from 'axios'
-import { API_BASE_URL } from './libs/api'
+import api from './libs/axios-interceptor'
+import { isUnauthorized } from './libs/auth-session'
+import { queryClient } from './libs/query-client'
+import type { ApiResponse } from './@types/response.type'
 
 export const routes: RouteObject[] = [
-  { path: '/', Component: Home },
+  {
+    Component: SiteLayout,
+    children: [
+      { path: '/', Component: Home },
+      { path: '/features', Component: Features },
+      { path: '/how-it-works', Component: HowItWorks },
+      { path: '/budgeting-guide', Component: BudgetingGuide },
+      { path: '/shared-workspaces', Component: SharedWorkspaces },
+      { path: '/about', Component: About },
+    ],
+  },
   { path: '/login', Component: Login },
   { path: '/register', Component: Register },
   {
@@ -15,6 +29,7 @@ export const routes: RouteObject[] = [
     loader: requireAuth,
     path: '/app',
     children: [
+      { index: true, loader: () => redirect('/app/dashboard') },
       {
           path: 'profile',
           lazy: () => import('./pages/app/profile/Profile').then(mod => ({ Component: mod.Profile }))
@@ -46,20 +61,22 @@ export const routes: RouteObject[] = [
       {
           path: 'recurring',
           lazy: () => import('./pages/app/recurring/Recurring').then(mod => ({ Component: mod.Recurring }))
-      }
+      },
+      { path: '*', loader: () => redirect('/app/dashboard') },
     ]
   }
 ]
 async function requireAuth() {
-  console.log(API_BASE_URL + '/auth/check');
   try {
-    const res = await axios.post(API_BASE_URL + '/auth/check', {}, {
-      withCredentials: true
-    });
+    const res = await api.post<Awaited<ApiResponse>>('/auth/check');
     if (res.data.success !== true) {
-      throw new Error('Not authenticated');
+      queryClient.clear();
+      return redirect('/login');
     }
-  } catch {
+    return null;
+  } catch (error) {
+    if (!isUnauthorized(error)) throw error;
+    queryClient.clear();
     return redirect('/login');
   }
 }

@@ -43,7 +43,26 @@ closed with their controls or backdrop, not a simulated drag gesture.
 
 ## Routes
 
-- `/`: Product welcome page with sign-in and registration links.
+- `/`: Responsive Ledger landing page with a product overview, budgeting,
+  finance-record, recurring-contribution, and shared-workspace features, plus
+  setup steps and login/sign-up links. The workspace illustration is conceptual,
+  not live account data. Page-specific styles live in `src/pages/home/home.css`.
+- `/features`: Finance modules, dashboard capabilities, budgeting, recurring
+  contributions, and workspace sharing.
+- `/how-it-works`: Step-by-step account, workspace, budgeting, record-entry,
+  recurring-generation, and review guide.
+- `/budgeting-guide`: Budget groups, preset percentages sourced from the app's
+  budget rules, custom allocation requirements, and targets versus actuals.
+- `/shared-workspaces`: Membership setup, available module permissions,
+  dashboard visibility, and recurring-generation access.
+- `/about`: Project purpose and expandable frequently asked questions.
+  `/about#faq` links directly to the questions.
+
+These public pages share `src/pages/home/SiteLayout.tsx`, responsive navigation,
+active-page indicators, a footer, and login/sign-up calls to action. They do not
+require authentication or fetch private workspace data. Public route changes
+reset scroll and focus to the content; in-page hash links retain their anchors.
+
 - `/login`: Login form using React Hook Form's `register` (without `Controller`)
   and `zodResolver`. The schema and inferred values type live in
   `src/@types/login.type.ts`. Zod errors drive HeroUI's invalid state and
@@ -83,6 +102,21 @@ generation refreshes both records and recurring application history. Loading
 and request failures are displayed rather than presented as empty results.
 Authentication changes clear cached workspace and finance data so it cannot be
 carried into another account's session.
+Protected API requests returning HTTP 401 also clear the shared Query Client
+and replace the current app location with `/login`, with a session-expired
+message. Login, registration, logout, and the route guard handle their own
+authentication responses; 403, 404, network, and server failures do not silently
+log users out. The existing workspace refresh checks active sessions through
+API requests every 30 seconds and on focus.
+Logout validates the server response, clears cached account data, and replaces
+the current location with `/login`. A logout response of 401 means the session
+has already ended and completes the same local logout. Other logout failures
+remain visible through the account menu's error toast.
+The `/app` index and stale `/app/*` paths redirect through the dashboard and its
+authentication guard instead of displaying a router 404.
+
+Run the focused session-interceptor tests with
+`node --experimental-strip-types --test src/libs/auth-session.test.mjs`.
 
 Recurring generation is a confirmed server request, dated on the cycle's
 first day. It applies each active template once per cycle, even after editing
@@ -170,7 +204,8 @@ are not returned by the current API.
 Routing uses React Router with `BrowserRouter` in `src/main.tsx`.
 Define paths and page components in `src/routes.ts`; `src/App.tsx` renders
 that configuration using `useRoutes`. Keep page UI in `src/pages/`.
-Production hosting must serve `index.html` for client-side routes such as `/login`.
+Production hosting must serve `index.html` for client-side routes such as
+`/login`, `/features`, `/budgeting-guide`, and `/about`.
 
 Currently, two official plugins are available:
 
