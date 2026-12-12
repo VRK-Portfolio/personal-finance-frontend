@@ -13,6 +13,7 @@ import { budgetRules, getBudgetRule, getBudgetTargets } from "./budget-rule";
 import { extractApiErrorMessage } from "../../../libs/api";
 import { canWorkspace } from "../../../libs/workspace-access";
 import { PageHeader } from "../../../components/app/page-header/page-header";
+import { AppPageSkeleton } from "../../../components/app/app-loading/app-loading";
 
 type NumericWorkspaceField = "incomePerMonth" | typeof targetFields[number]["name"] | typeof liabilityFields[number]["name"];
 
@@ -316,7 +317,7 @@ function CustomBudgetInputs({ control, onValueChange }: { control: Control<Works
 }
 
 const Workspace = () => {
-    const { workspaceData } = useWorkspace();
+    const { workspaceData, workspaceIsLoading, workspaceError } = useWorkspace();
     const { updateWorkspace, updateWorkspacePending } = useUpdateWorkspace();
     const { deleteWorkspace, deleteWorkspacePending } = useDeleteWorkspace();
     const { selectedWorkspace } = useGetSelectedWorkspace();
@@ -412,6 +413,8 @@ const Workspace = () => {
         }
     };
 
+    if (workspaceError) return <p role="alert" className="text-danger">{extractApiErrorMessage(workspaceError)}</p>;
+    if (workspaceIsLoading) return <AppPageSkeleton variant="workspace" />;
     if (activeWorkspace && !canWorkspace(activeWorkspace, "workspace")) return <p role="alert">You do not have View access to workspace settings.</p>;
 
     return (

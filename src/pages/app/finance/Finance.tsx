@@ -14,6 +14,10 @@ import { getBudgetRule, getConfiguredBudgetTargets } from "../workspace/budget-r
 import { extractApiErrorMessage } from "../../../libs/api";
 import { canWorkspace } from "../../../libs/workspace-access";
 import { PageHeader } from "../../../components/app/page-header/page-header";
+import { useRecurringFinance } from "../../../hooks/recurring-payments.hook";
+import { RecurringFinance } from "../../../components/recurring-finance/recurring-finance";
+import { recurringPaymentLabels } from "../../../libs/recurring-payments";
+import { AppPageSkeleton } from "../../../components/app/app-loading/app-loading";
 
 const groupStyles = {
     needs: { Icon: Home, color: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200", bar: "bg-blue-600" },
@@ -38,7 +42,7 @@ function FinancePage({ kind }: { kind: FinanceKind }) {
     const workspace = workspaceData?.find((item) => item.id === selectedWorkspace) ?? workspaceData?.[0];
 
     if (workspaceError) return <p role="alert">{extractApiErrorMessage(workspaceError)}</p>;
-    if (workspaceIsLoading) return <p role="status">Loading workspaces...</p>;
+    if (workspaceIsLoading) return <AppPageSkeleton variant="finance" />;
     if (!workspace) return <p role="alert">Select a workspace to view your records.</p>;
     if (!canWorkspace(workspace, kind)) return <p role="alert">You do not have View access to this module.</p>;
     return <WorkspaceFinance key={`${workspace.id}-${kind}`} workspace={workspace} kind={kind} />;
@@ -49,6 +53,7 @@ function WorkspaceFinance({ workspace, kind }: { workspace: WorkspaceType; kind:
     const { key: locationKey } = useLocation();
     const [closedQuickAddKey, setClosedQuickAddKey] = useState<string | null>(null);
     const { entries, isLoading, error } = useFinanceEntries(workspace.id);
+    const { allotments, isLoading: recurringLoading, error: recurringError } = useRecurringFinance(workspace);
     const { saveEntry: persistEntry, deleteEntry: removeEntry, isPending } = useFinanceMutations(workspace.id);
     const [selectedDates, setSelectedDates] = useState<FinanceDateRange | null>(null);
     const [search, setSearch] = useState("");
@@ -90,10 +95,10 @@ function WorkspaceFinance({ workspace, kind }: { workspace: WorkspaceType; kind:
     const budgetRemaining = Math.round(((isSavings ? savingsBudget : expenseBudget) - (isSavings ? savingsTotal : expenseTotal)) * 100) / 100;
     const incomeGap = Math.round((incomeTarget - incomeTotal) * 100) / 100;
     const searchTerm = search.trim().toLocaleLowerCase();
-    const visibleEntries = filteredEntries.filter((entry) =>
-        entry.kind === kind
-        && (kind !== "expense" || groupFilter === "all" || entry.budgetGroup === groupFilter)
-        && [entry.name, entry.notes, isIncome ? "" : budgetGroupLabels[entry.budgetGroup]]
+    const ledgerKindEntries = entries.filter(entry => entry.date >= dates.start && entry.date <= dates.end && entry.kind === kind);
+    const visibleEntries = ledgerKindEntries.filter((entry) =>
+        (kind !== "expense" || groupFilter === "all" || entry.budgetGroup === groupFilter)
+        && [entry.name, entry.notes, isIncome ? "" : budgetGroupLabels[entry.budgetGroup], entry.recurringStatus ? recurringPaymentLabels(kind)[entry.recurringStatus] : ""]
             .some((value) => value.toLocaleLowerCase().includes(searchTerm))
     ).sort((a, b) => b.date.localeCompare(a.date));
     const kindEntries = filteredEntries.filter((entry) => entry.kind === kind);
@@ -151,8 +156,8 @@ function WorkspaceFinance({ workspace, kind }: { workspace: WorkspaceType; kind:
         }
     };
 
-    if (error) return <p role="alert">{extractApiErrorMessage(error)}</p>;
-    if (isLoading) return <p role="status">Loading records...</p>;
+    if (error || recurringError) return <p role="alert">{extractApiErrorMessage(error || recurringError)}</p>;
+    if (isLoading || recurringLoading) return <AppPageSkeleton variant="finance" />;
 
     return (
         <div className="app-page">
@@ -163,12 +168,12 @@ function WorkspaceFinance({ workspace, kind }: { workspace: WorkspaceType; kind:
                     Add {entryLabel}
                 </Button>} />
             {!selectedDates && linkedDates && !linkedDates.success && <p role="alert" className="text-sm text-danger">The linked date range is invalid. Showing the current workspace cycle until you select dates.</p>}
-            <div className="app-toolbar">
+            <div className="app-toolbar p-3 sm:px-4">
                 <RecordDateFilter value={dates} cycleStartDay={workspace.cycleStartDate ?? 1} onChange={setSelectedDates} />
-                <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">Records include both selected dates. Targets are monthly references, not prorated.</p>
+                <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">Includes both dates. Paid and partially paid recurring actuals count immediately; allotted maximums remain plans and budget targets stay monthly.</p>
             </div>
             <div className="finance-summary grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <SummaryCard label={isIncome ? "Income received" : isSavings ? "Savings contributed" : "Expenses recorded"} value={money(isIncome ? incomeTotal : isSavings ? savingsTotal : expenseTotal)} detail={`${kindEntries.length} ${kindEntries.length === 1 ? "record" : "records"} for selected dates`} color={isIncome || isSavings ? "text-emerald-700 dark:text-emerald-300" : "text-gray-900 dark:text-gray-100"} />
+                <SummaryCard label={isIncome ? "Income received" : isSavings ? "Savings contributed" : "Expenses recorded"} value={money(isIncome ? incomeTotal : isSavings ? savingsTotal : expenseTotal)} detail={`${kindEntries.length} ${kindEntries.length === 1 ? "actual record" : "actual records"} including paid and partial recurring actuals for selected dates`} color={isIncome || isSavings ? "text-emerald-700 dark:text-emerald-300" : "text-gray-900 dark:text-gray-100"} />
                 <SummaryCard label={isIncome ? "Monthly income target" : isSavings ? "Monthly Financial Goals budget" : "Monthly expense budget"} value={money(isIncome ? incomeTarget : isSavings ? savingsBudget : expenseBudget)} detail={isIncome ? "From workspace settings, not recorded income" : "Your saved target from workspace settings"} color="text-gray-900 dark:text-gray-100" />
                 <SummaryCard
                     label={isIncome ? incomeGap < 0 ? "Above target" : "Remaining to target" : budgetRemaining < 0 ? isSavings ? "Over Financial Goals budget" : "Over expense budget" : "Budget remaining"}
@@ -232,6 +237,7 @@ function WorkspaceFinance({ workspace, kind }: { workspace: WorkspaceType; kind:
                     </p>
                 )}
             </section>
+            {canWorkspace(workspace, "recurring") && <RecurringFinance allotments={allotments} kind={kind} dates={dates} currency={currency} />}
             <section aria-label={`${recordTitle} records`} className="app-panel flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div><p className="app-eyebrow">Workspace ledger</p><h2 className="app-panel-title">{recordTitle} records <span className="ml-1 rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-500 dark:bg-gray-800 dark:text-gray-400">{visibleEntries.length}</span></h2></div>
@@ -251,10 +257,10 @@ function WorkspaceFinance({ workspace, kind }: { workspace: WorkspaceType; kind:
                 )}
                 {visibleEntries.length === 0 ? (
                     <div className="app-empty">
-                        {kindEntries.length > 0 ? <Search size={24} aria-hidden="true" /> : <Wallet size={24} aria-hidden="true" />}
-                        <h3 className="app-panel-title">{kindEntries.length > 0 ? "No matching records" : `No ${title.toLowerCase()} for selected dates`}</h3>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">{kindEntries.length > 0 ? "Try another search or budget group." : `Add your first ${isIncome ? "income source" : entryLabel} to start tracking this workspace.`}</p>
-                        {kindEntries.length > 0 && <Button variant="secondary" onPress={() => { setSearch(""); setGroupFilter("all"); }}>Clear filters</Button>}
+                        {ledgerKindEntries.length > 0 ? <Search size={24} aria-hidden="true" /> : <Wallet size={24} aria-hidden="true" />}
+                        <h3 className="app-panel-title">{ledgerKindEntries.length > 0 ? "No matching records" : `No saved ${title.toLowerCase()} records for selected dates`}</h3>
+                        <p className="text-sm text-gray-600 dark:text-gray-400">{ledgerKindEntries.length > 0 ? "Try another search or budget group." : "Add a saved record or save a paid/partial recurring status. Unpaid allotments are shown separately as plans."}</p>
+                        {ledgerKindEntries.length > 0 && <Button variant="secondary" onPress={() => { setSearch(""); setGroupFilter("all"); }}>Clear filters</Button>}
                     </div>
                 ) : (
                     <ul>
@@ -268,15 +274,18 @@ function WorkspaceFinance({ workspace, kind }: { workspace: WorkspaceType; kind:
                                             <time dateTime={entry.date}>{displayFinanceDate(entry.date)}</time>
                                             {!isIncome && <Chip className={groupStyles[entry.budgetGroup].color}>{budgetGroupLabels[entry.budgetGroup]}</Chip>}
                                             {entry.recurringTemplateId && <Chip>Recurring</Chip>}
+                                            {entry.recurringStatus && <Chip>{recurringPaymentLabels(kind)[entry.recurringStatus]}</Chip>}
                                         </div>
                                         {entry.notes && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-600 dark:text-gray-400">{entry.notes}</p>}
+                                        {entry.recurringAllottedAmount !== undefined && <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Allotted maximum: {money(entry.recurringAllottedAmount)} &middot; Remaining: {money(Math.max(0, Math.round((entry.recurringAllottedAmount - entry.amount) * 100) / 100))}</p>}
+                                        {entry.isRecurringAllotment && <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Recurring actual included in totals. Status changes require Recurring Edit access.</p>}
                                     </div>
                                 </div>
                                 <div className="finance-record-amounts flex flex-wrap items-center justify-between gap-2 sm:justify-end">
                                     <p className={`break-words text-base font-semibold tabular-nums ${isIncome ? "text-emerald-700 dark:text-emerald-300" : ""}`}>{money(entry.amount)}</p>
                                     <div className="flex gap-1">
-                                        {canEdit && <Button variant="tertiary" size="sm" isDisabled={isPending} isIconOnly aria-label={`Edit ${entry.name}`} onPress={() => { setEditingEntry(entry); setIsFormOpen(true); }}><Pencil size={16} aria-hidden="true" /></Button>}
-                                        {canDelete && <Button variant="danger-soft" size="sm" isIconOnly aria-label={`Delete ${entry.name}`} onPress={() => setEntryToDelete(entry)}><Trash2 size={16} aria-hidden="true" /></Button>}
+                                        {canEdit && !entry.isRecurringAllotment && <Button variant="tertiary" size="sm" isDisabled={isPending} isIconOnly aria-label={`Edit ${entry.name}`} onPress={() => { setEditingEntry(entry); setIsFormOpen(true); }}><Pencil size={16} aria-hidden="true" /></Button>}
+                                        {canDelete && !entry.isRecurringAllotment && <Button variant="danger-soft" size="sm" isIconOnly aria-label={`Delete ${entry.name}`} onPress={() => setEntryToDelete(entry)}><Trash2 size={16} aria-hidden="true" /></Button>}
                                     </div>
                                 </div>
                             </li>
@@ -304,7 +313,7 @@ function WorkspaceFinance({ workspace, kind }: { workspace: WorkspaceType; kind:
                             <Modal.Header><Modal.Heading>Delete {entryLabel}?</Modal.Heading></Modal.Header>
                             <Modal.Body>
                                 <p>Delete "{entryToDelete?.name}" from this workspace? This cannot be undone.</p>
-                                {entryToDelete?.recurringTemplateId && <p className="mt-2 text-sm">Generating this cycle again will not recreate this recurring record.</p>}
+                                {entryToDelete?.recurringTemplateId && <p className="mt-2 text-sm">Deleting this API record does not remove its recurring allotment or actual amount.</p>}
                             </Modal.Body>
                             <Modal.Footer>
                                 <Button variant="secondary" autoFocus onPress={() => setEntryToDelete(null)}>Cancel</Button>

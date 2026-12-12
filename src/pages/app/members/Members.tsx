@@ -8,6 +8,7 @@ import { useWorkspaceMembers } from "../../../hooks/workspace-members.hook";
 import { extractApiErrorMessage } from "../../../libs/api";
 import { emptyPermissions, permissionActions, permissionModules } from "../../../libs/workspace-access";
 import { PageHeader } from "../../../components/app/page-header/page-header";
+import { AppPageSkeleton, Shimmer } from "../../../components/app/app-loading/app-loading";
 
 function PermissionEditor({ value, onChange, disabled }: { value: WorkspacePermissions; onChange: (permissions: WorkspacePermissions) => void; disabled: boolean }) {
     const change = (module: AccessModule, action: AccessAction, checked: boolean) => {
@@ -46,7 +47,7 @@ export function Members() {
     const { selectedWorkspace } = useGetSelectedWorkspace();
     const workspace = workspaceData?.find((item) => item.id === selectedWorkspace) ?? workspaceData?.[0];
     if (workspaceError) return <p role="alert">{extractApiErrorMessage(workspaceError)}</p>;
-    if (workspaceIsLoading) return <p role="status">Loading workspaces...</p>;
+    if (workspaceIsLoading) return <AppPageSkeleton variant="members" />;
     if (!workspace) return <p role="alert">Select a workspace to manage members.</p>;
     if (!workspace.access?.isOwner) return <p role="alert">Only the workspace owner can manage members.</p>;
     return <WorkspaceMembers key={workspace.id} workspaceId={workspace.id} workspaceName={workspace.name} />;
@@ -105,7 +106,7 @@ function WorkspaceMembers({ workspaceId, workspaceName }: { workspaceId: string;
             toast.warning(extractApiErrorMessage(error));
         }
     };
-    if (isLoading) return <p role="status">Loading members...</p>;
+    if (isLoading) return <AppPageSkeleton variant="members" />;
     if (error) return <div role="alert"><p>{extractApiErrorMessage(error)}</p><Button variant="secondary" onPress={() => void refetch()}>Retry</Button></div>;
     return (
         <div className="app-page">
@@ -128,6 +129,13 @@ function WorkspaceMembers({ workspaceId, workspaceName }: { workspaceId: string;
                     <Button type="submit" variant="primary" className="self-start" isDisabled={search.isPending || pending}><Search size={16} aria-hidden="true" />{search.isPending ? "Searching..." : "Search user"}</Button>
                 </Form>
                 {searchError && <p role="alert" className="mt-3 text-sm text-danger">{searchError}</p>}
+                {search.isPending && <div role="status" aria-busy="true" className="mt-4 rounded-lg bg-gray-50 p-3 dark:bg-gray-800">
+                    <span className="sr-only">Loading member search result</span>
+                    <div aria-hidden="true" className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="space-y-2"><Shimmer className="h-4 w-40" /><Shimmer className="h-3 w-48" /></div>
+                        <Shimmer className="h-9 w-28" />
+                    </div>
+                </div>}
                 {searchedEmail && !candidate && <p role="status" className="mt-4 text-sm text-gray-600 dark:text-gray-400">No other registered user found for {searchedEmail}. Check the address or ask them to register first.</p>}
                 {candidate && (
                     <div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gray-50 p-3 dark:bg-gray-800">

@@ -127,10 +127,6 @@
             @apply pl-11;
         }
 
-        .record-date-trigger {
-            @apply w-11 shrink-0 px-0;
-        }
-
         .app-form-actions > .button {
             @apply w-full;
         }

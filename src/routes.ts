@@ -9,6 +9,7 @@ import api from './libs/axios-interceptor'
 import { isUnauthorized } from './libs/auth-session'
 import { queryClient } from './libs/query-client'
 import type { ApiResponse } from './@types/response.type'
+import { AppLoadingLayout } from './components/app/app-loading/app-loading'
 
 export const routes: RouteObject[] = [
   {
@@ -26,6 +27,7 @@ export const routes: RouteObject[] = [
   { path: '/register', Component: Register },
   {
     Component: ProtectedLayout,
+    HydrateFallback: AppLoadingLayout,
     loader: requireAuth,
     path: '/app',
     children: [

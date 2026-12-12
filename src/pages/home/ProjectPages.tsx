@@ -27,7 +27,7 @@ export function Features() {
             { Icon: ArrowUpRight, title: 'Expenses with context', description: 'Track spending against Needs, Wants, and Debt where your budget rule includes it. Compare records with your saved targets.' },
             { Icon: PiggyBank, title: 'Savings with purpose', description: 'Keep Financial Goals contributions in Savings, separate from Expenses, so your progress has its own place.' },
             { Icon: PieChart, title: 'A budget that adapts', description: 'Choose a preset or custom percentages, then adjust the saved targets to match the plan you actually want to follow.' },
-            { Icon: Repeat2, title: 'Recurring contributions', description: 'Prepare templates for regular income, expenses, and savings. Review pending contributions before generating cycle records.' },
+            { Icon: Repeat2, title: 'Recurring contributions', description: 'Configure paid, partial, or unpaid defaults when creating templates. New cycle allotments start together, with shared API-backed tracking.' },
             { Icon: UsersRound, title: 'Workspaces you can share', description: 'Keep finances organized by workspace and grant registered members specific permissions for each module.' },
           ].map(({ Icon, title, description }) => (
             <article key={title} className="landing-feature"><span className="landing-feature-icon"><Icon size={23} aria-hidden="true" /></span><h3>{title}</h3><p>{description}</p></article>
@@ -55,7 +55,7 @@ export function HowItWorks() {
     { title: 'Create an account and a workspace', description: 'Sign up, log in, and create a workspace for the finances you want to organize. Workspaces keep their own records and budget settings.', tip: 'Start with one workspace. Build a routine before adding more.' },
     { title: 'Set an income plan and budget targets', description: 'Choose a budget rule in workspace settings. Your planned income and rule fill the group targets, which you can then edit to fit your priorities.', tip: 'A percentage split is a starting point, not a requirement to spend that amount.' },
     { title: 'Record what comes in and goes out', description: 'Add income, expense, and savings entries with their amounts and dates. Use the dashboard quick-add actions or the individual finance pages.', tip: 'Financial Goals contributions belong in Savings, not Expenses.' },
-    { title: 'Review recurring items before generating', description: 'Create templates for repeated contributions. Select a cycle, review pending items and totals, then confirm generation to create the records.', tip: 'Templates do not run automatically in the background. Each active template is applied once per cycle.' },
+    { title: 'Configure once, record actuals immediately', description: 'Set default payment or receipt statuses when creating recurring templates, then initialize cycle allotments together. Paid and partial actuals appear immediately in Income, Expenses, or Savings records.', tip: 'Defaults apply only to new allotments. Unpaid items and remaining amounts stay planned. Only actual paid or received amounts count, without duplicating older generated records.' },
     { title: 'Make time for a regular review', description: 'Use dashboard charts, recent activity, and budget progress to understand the period. Filter dates, open the supporting records, and adjust your future plan.', tip: 'Want another perspective? Share the workspace with a registered member.' },
   ]
 
@@ -116,7 +116,7 @@ export function BudgetingGuide() {
         <div className="site-explain-list">
           <article><h3>Percentage guides</h3><p>Show how your selected rule divides planned income. Changing income, the rule, or a valid custom split fills the targets again.</p></article>
           <article><h3>Saved targets</h3><p>Can be edited after allocation. Budget progress, remaining amounts, and warnings use these saved amounts, including targets set to zero.</p></article>
-          <article><h3>Actual records</h3><p>Determine recorded cash flow and balances. Editing a target does not create an income, expense, or savings entry.</p></article>
+          <article><h3>Actual records</h3><p>Canonical API records include paid and partial recurring actuals and determine cash flow and balances. Allotted maximums, remaining balances, and budget targets are plans, not deductions.</p></article>
         </div>
       </section>
       <p className="landing-container site-disclaimer">This guide explains Ledger's budgeting tools. It is not financial, investment, or debt-management advice.</p>
@@ -158,7 +158,7 @@ export function SharedWorkspaces() {
         <div className="site-explain-list">
           <article><h3>Actions include the ability to view</h3><p>Granting Add, Edit, or Delete also grants View for that module. Clearing View clears its other actions.</p></article>
           <article><h3>Dashboard visibility follows access</h3><p>Members see only permitted finance modules. Combined balances and the yearly comparison require View access to Income, Expenses, and Savings.</p></article>
-          <article><h3>Recurring generation has extra checks</h3><p>A member needs the relevant Recurring access and Add permission for every destination module included in the pending generation.</p></article>
+          <article><h3>Recurring plans and actuals have separate controls</h3><p>Recurring Add creates saved allotments; Recurring Edit saves statuses and confirms paid items. Paid and partial actuals immediately appear in records and totals, while unpaid items remain plans. Authorized members share the same API-backed workspace data.</p></article>
         </div>
       </section>
     </>
@@ -170,11 +170,11 @@ const faqs = [
   { question: 'Where do I start after signing up?', answer: 'Log in and create a workspace. Choose your budget rule, set planned income and targets, then begin adding income, expense, and savings entries.' },
   { question: 'Can I create my own budget split?', answer: 'Yes. Choose Custom percentages in workspace settings. Allocate exactly 100% across Needs, Wants, Financial Goals, and optional Debt, using up to two decimal places. You can also edit the resulting saved amount targets.' },
   { question: 'Are savings counted as expenses?', answer: 'No. Financial Goals contributions belong in Savings. Expense forms and budgets use Needs, Wants, and Debt where the selected rule includes it.' },
-  { question: 'Do recurring templates generate records automatically?', answer: 'No. Select the cycle, review pending items, and confirm generation. Each active template is applied once per cycle. Pausing, editing, or deleting a template does not rewrite records already created.' },
+  { question: 'When do recurring allotments count toward totals?', answer: 'Paid and partial actuals count as soon as their status is saved or a cycle is created with those defaults. They appear once in the matching Income, Expenses, or Savings records. Unpaid items and remaining balances stay planned. Confirm paid items optionally confirms full payment without adding amounts again. Values are saved to the shared workspace API; planned maximums do not change.' },
   { question: 'How do I share a workspace?', answer: 'The workspace owner can find an existing user by their full registered email on the Members page and grant access immediately. There is no email invitation or acceptance step. Owners can change permissions or remove members later.' },
   { question: 'Why can two members see different dashboard information?', answer: 'Dashboard modules and actions follow workspace permissions. Combined balances and the yearly comparison need View access to all three finance modules. The owner can review and adjust each member\'s permissions.' },
   { question: 'Do my saved records remain after a refresh?', answer: 'Yes. Workspaces, finance entries, and recurring templates are saved through the connected backend API. The app displays loading and request errors rather than treating failed requests as an empty set of records.' },
-  { question: 'Does changing a budget target change my recorded balance?', answer: 'No. Targets describe your plan. Recorded cash flow and balances come from actual finance entries. Percentage guides are shown for comparison and do not replace manually saved targets.' },
+  { question: 'Does changing a budget target change my recorded balance?', answer: 'No. Targets describe your plan. Recorded cash flow and balances come from canonical API finance entries, including paid and partial recurring actuals, not allotted maximums. Percentage guides do not replace manually saved targets.' },
 ]
 
 export function About() {

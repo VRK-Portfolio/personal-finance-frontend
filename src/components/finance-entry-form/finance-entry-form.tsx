@@ -3,10 +3,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { parseDate } from "@internationalized/date";
 import { useContext, type ComponentProps } from "react";
 import { DateFieldStateContext } from "react-aria-components/DateField";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { z } from "zod";
 import { budgetGroupLabels } from "../../@types/budget-group.type";
 import { financeEntrySchema, getFinanceGroups } from "../../libs/finance-preview";
-import type { BudgetGroup, FinanceEntryValues, FinanceKind } from "../../libs/finance-preview";
+import type { BudgetGroup, FinanceEntryValues, FinanceKind, RecurringTemplateDefaults } from "../../libs/finance-preview";
+import { recurringPaymentFormSchema, recurringPaymentLabels } from "../../libs/recurring-payments";
+import type { RecurringPaymentStatus } from "../../libs/recurring-payments";
 import { FinanceCalendar } from "../finance-calendar/finance-calendar";
 
 type FinanceEntryFormProps = {
@@ -16,7 +19,8 @@ type FinanceEntryFormProps = {
     currency: string;
     isEditing: boolean;
     isRecurring?: boolean;
-    onSave: (values: FinanceEntryValues) => Promise<void>;
+    recurringDefaults?: RecurringTemplateDefaults;
+    onSave: (values: FinanceEntryValues, defaults?: RecurringTemplateDefaults) => Promise<void>;
     onCancel: () => void;
 };
 
@@ -34,21 +38,43 @@ function FinanceDateSegment({ segment, onIncomplete }: { segment: ComponentProps
     );
 }
 
-export function FinanceEntryForm({ kind, initialValues, groups, currency, isEditing, isRecurring = false, onSave, onCancel }: FinanceEntryFormProps) {
+export function FinanceEntryForm({ kind, initialValues, groups, currency, isEditing, isRecurring = false, recurringDefaults, onSave, onCancel }: FinanceEntryFormProps) {
     const allowedGroups = getFinanceGroups(kind, groups);
-    const schema = financeEntrySchema.refine(
+    const schema = financeEntrySchema.extend({
+        defaultPaymentStatus: z.enum(["unpaid", "partial", "paid"]),
+        defaultPartialAmount: z.string(),
+    }).refine(
         (values) => kind === "income" || allowedGroups.includes(values.budgetGroup),
         { path: ["budgetGroup"], message: "Choose a group included in the current workspace rule" },
-    );
-    const { control, handleSubmit, formState: { isSubmitting } } = useForm<FinanceEntryValues>({
-        resolver: zodResolver(schema),
-        defaultValues: initialValues,
+    ).superRefine((values, context) => {
+        if (!isRecurring) return;
+        const parsed = recurringPaymentFormSchema(Number(values.amount)).safeParse({
+            status: values.defaultPaymentStatus, amountPaid: values.defaultPartialAmount,
+        });
+        if (!parsed.success) {
+            for (const issue of parsed.error.issues) {
+                context.addIssue({ code: "custom", path: ["defaultPartialAmount"], message: issue.message });
+            }
+        }
     });
+    const { control, handleSubmit, formState: { isSubmitting } } = useForm<FinanceEntryValues & { defaultPaymentStatus: RecurringPaymentStatus; defaultPartialAmount: string }>({
+        resolver: zodResolver(schema),
+        defaultValues: {
+            ...initialValues,
+            defaultPaymentStatus: recurringDefaults?.defaultPaymentStatus ?? "unpaid",
+            defaultPartialAmount: recurringDefaults?.defaultPartialAmount ? String(recurringDefaults.defaultPartialAmount) : "",
+        },
+    });
+    const defaultStatus = useWatch({ control, name: "defaultPaymentStatus" });
+    const paymentLabels = recurringPaymentLabels(kind);
     const groupOptions = getFinanceGroups(kind, groups.includes(initialValues.budgetGroup) ? groups : [...groups, initialValues.budgetGroup]);
     const savingsUnavailable = kind === "savings" && !allowedGroups.includes("savings");
 
     return (
-        <Form className="flex flex-col gap-4" validationBehavior="aria" onSubmit={handleSubmit(onSave)}>
+        <Form className="flex flex-col gap-4" validationBehavior="aria" onSubmit={handleSubmit(({ defaultPaymentStatus, defaultPartialAmount, ...values }) => onSave(values, isRecurring ? {
+            defaultPaymentStatus,
+            defaultPartialAmount: defaultPaymentStatus === "partial" ? Number(defaultPartialAmount) : 0,
+        } : undefined))}>
             <Controller name="name" control={control} render={({ field, fieldState }) => (
                 <TextField name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} isRequired isInvalid={fieldState.invalid}>
                     <Label>{kind === "income" ? "Income source" : kind === "savings" ? "Contribution name" : "Expense name"}</Label>
@@ -59,7 +85,7 @@ export function FinanceEntryForm({ kind, initialValues, groups, currency, isEdit
             <div className={`grid grid-cols-1 gap-4 ${isRecurring ? "" : "sm:grid-cols-2"}`}>
                 <Controller name="amount" control={control} render={({ field, fieldState }) => (
                     <TextField name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} isRequired isInvalid={fieldState.invalid}>
-                        <Label>Amount ({currency})</Label>
+                        <Label>{isRecurring ? "Allotment amount" : "Amount"} ({currency})</Label>
                         <Input ref={field.ref} inputMode="decimal" placeholder="0.00" />
                         <FieldError>{fieldState.error?.message}</FieldError>
                     </TextField>
@@ -84,6 +110,28 @@ export function FinanceEntryForm({ kind, initialValues, groups, currency, isEdit
                     </DatePicker>
                 )} />}
             </div>
+            {isRecurring && <>
+                <Controller name="defaultPaymentStatus" control={control} render={({ field, fieldState }) => (
+                    <Select name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} isRequired isInvalid={fieldState.invalid} isDisabled={isSubmitting}>
+                        <Label>Default {kind === "income" ? "receipt" : "payment"} status for each cycle</Label>
+                        <Select.Trigger ref={field.ref}><Select.Value /><Select.Indicator /></Select.Trigger>
+                        <Select.Popover><ListBox>
+                            {(["unpaid", "partial", "paid"] as const).map(status => (
+                                <ListBox.Item id={status} key={status} textValue={paymentLabels[status]}>{paymentLabels[status]}<ListBox.ItemIndicator /></ListBox.Item>
+                            ))}
+                        </ListBox></Select.Popover>
+                        <FieldError>{fieldState.error?.message}</FieldError>
+                    </Select>
+                )} />
+                {defaultStatus === "partial" && <Controller name="defaultPartialAmount" control={control} render={({ field, fieldState }) => (
+                    <TextField name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} isRequired isInvalid={fieldState.invalid} isDisabled={isSubmitting}>
+                        <Label>Default amount {kind === "income" ? "received" : "paid"} each cycle ({currency})</Label>
+                        <Input ref={field.ref} inputMode="decimal" placeholder="e.g. 500.00" />
+                        <FieldError>{fieldState.error?.message}</FieldError>
+                    </TextField>
+                )} />}
+                <p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">New cycle allotments start with this status automatically. {paymentLabels.paid} uses the full allotted amount; {paymentLabels.partial} uses the amount above; {paymentLabels.unpaid} starts at zero. Paid and partial actuals count as soon as allotments are created. Existing cycle statuses are unchanged.</p>
+            </>}
             {kind === "expense" && (
                 <>
                     <Controller name="budgetGroup" control={control} render={({ field, fieldState }) => (

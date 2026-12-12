@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 const features = [
   { Icon: ChartNoAxesCombined, title: 'Make sense of your cash flow', description: 'Bring income, expenses, and savings together. Explore your records and see where your money goes.', label: 'Income & expenses', to: '/features' },
   { Icon: PieChart, title: 'Give every goal a plan', description: 'Choose a budget rule or create your own split. Set monthly targets for needs, wants, savings, and debt.', label: 'Flexible budgets', to: '/budgeting-guide' },
-  { Icon: Repeat2, title: 'Make the everyday easier', description: 'Set up recurring contributions, review what is due, and generate records for your selected cycle.', label: 'Recurring contributions', to: '/how-it-works' },
+  { Icon: Repeat2, title: 'Make the everyday easier', description: 'Set default payment statuses once and create cycle allotments together. Paid and partial actuals appear immediately in the matching records.', label: 'Recurring contributions', to: '/how-it-works' },
   { Icon: UsersRound, title: 'Get on the same page', description: 'Share a workspace with registered members and choose who can view, add, edit, or delete records.', label: 'Shared workspaces', to: '/shared-workspaces' },
 ]
 

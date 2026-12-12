@@ -37,9 +37,31 @@ Destructive confirmations remain centered. Shared buttons and form controls use 
 and text inputs use 16px type to avoid automatic mobile-browser zoom. Finance
 pages show records before budget details on phones, with compact summary cards;
 the dashboard keeps its quick-add forms in place and uses a three-tile action
-row. Desktop navigation and financial behavior are unchanged. Safe-area insets,
+row. Desktop navigation supports expanded and icon-only layouts without changing
+financial behavior. Safe-area insets,
 the visual viewport, and reduced-motion preferences are respected; sheets are
 closed with their controls or backdrop, not a simulated drag gesture.
+
+The desktop sidebar's **Collapse sidebar / Expand sidebar** control switches
+between labeled navigation and a compact icon rail, giving the main content
+the freed space. Icon links keep accessible names and hover titles. The state
+is retained while navigating within the app, including Profile, and resets
+when the layout is remounted. Mobile bottom navigation is unchanged.
+Run sidebar rendering and permission regression tests with
+`node --experimental-strip-types --test src/components/app/admin-sidebar/admin-sidebar.test.mjs`.
+
+API-backed app screens use design-matched HeroUI shimmer placeholders while
+initial requests are pending: dashboard cards/charts, finance summaries/records,
+recurring cards, workspace forms/allocation, member panels, and profile details.
+The app's initial authentication/workspace load uses the matching route layout;
+recurring cycle loads and member searches shimmer only their affected section.
+Cached data stays visible during background refreshes. Errors, empty results,
+permissions, and existing form submission feedback remain unchanged. Shimmers
+are decorative, have a single accessible loading status per region, support
+light/dark themes, and stop animating with reduced motion. Static public pages
+and login/register forms do not have artificial loading placeholders.
+Run loading-state regression tests with
+`node --experimental-strip-types --test src/components/app/app-loading/app-loading.test.mjs`.
 
 ## Routes
 
@@ -50,11 +72,11 @@ closed with their controls or backdrop, not a simulated drag gesture.
 - `/features`: Finance modules, dashboard capabilities, budgeting, recurring
   contributions, and workspace sharing.
 - `/how-it-works`: Step-by-step account, workspace, budgeting, record-entry,
-  recurring-generation, and review guide.
+  recurring-allotment, and review guide.
 - `/budgeting-guide`: Budget groups, preset percentages sourced from the app's
   budget rules, custom allocation requirements, and targets versus actuals.
 - `/shared-workspaces`: Membership setup, available module permissions,
-  dashboard visibility, and recurring-generation access.
+  dashboard visibility, and recurring-allotment access.
 - `/about`: Project purpose and expandable frequently asked questions.
   `/about#faq` links directly to the questions.
 
@@ -99,10 +121,11 @@ frontend origin with credentials.
 
 Workspaces, income, expenses, savings, and recurring templates are saved by the
 API. Finance routes use `/workspace/:workspaceId/finance/entries` and
-`/workspace/:workspaceId/finance/recurring`. The dashboard uses the same queried
-records, including its yearly chart and date filters; there is no separate
-mock dataset. Saves/deletes refresh the corresponding workspace query, and
-generation refreshes both records and recurring application history. Loading
+`/workspace/:workspaceId/finance/recurring`. The dashboard and finance pages use
+canonical API records, including paid and partial recurring actuals, for totals,
+yearly charts, and date filters; there is no client-only finance projection or
+mock dataset. Saves/deletes refresh the
+corresponding workspace query. Loading
 and request failures are displayed rather than presented as empty results.
 Authentication changes clear cached workspace and finance data so it cannot be
 carried into another account's session.
@@ -122,11 +145,89 @@ authentication guard instead of displaying a router 404.
 Run the focused session-interceptor tests with
 `node --experimental-strip-types --test src/libs/auth-session.test.mjs`.
 
-Recurring generation is a confirmed server request, dated on the cycle's
-first day. It applies each active template once per cycle, even after editing
-or deleting generated entries. Pausing, editing, or deleting a template does
-not rewrite existing entries. Refreshing the page preserves saved records.
-EMI is included in essential/Needs expenses, not a separate workspace field.
+Recurring now separates **allotments** (planned cycle amounts) from **actuals**
+(total amounts paid or received). The dashboard's Recurring button opens the
+same workflow as the Recurring page: select a cycle, confirm creating missing
+allotments from active templates. Set **Paid**, **Partial** with an amount, or
+**Yet to pay** while creating or editing each template. These defaults initialize
+every newly created cycle together, so large lists do not require opening a
+status modal for each item. Update individual cycle statuses only for exceptions.
+Income uses the corresponding receipt labels. Paid and partial actuals count
+immediately when saved or initialized by cycle creation. The modal's
+**Confirm paid items** button optionally confirms fully paid/received items;
+confirmation never adds the amount again or controls financial totals.
+After allotments exist, it remains enabled for members with Recurring Edit
+access when data is available and no submission is running. If nothing needs
+confirmation, it explains this without changing recorded amounts.
+Template forms label their amount as an allotment, not an actual. Paid defaults
+start with the full allotted maximum, Partial with its configured amount, and
+Yet to pay with zero. Creating a template alone never creates an actual record;
+creating its cycle allotment records any positive configured actual amount.
+The frontend no longer calls the recurring `/generate` endpoint.
+Template CRUD still uses the existing API. Previously generated finance entries
+are preserved; the new workflow neither deletes nor modifies them.
+
+Allotments, actual statuses, and paid confirmations are **saved by the API** and
+shared with authorized workspace members across browsers and devices. Income,
+Expenses, and Savings show paid/partial actuals in their ordinary records list,
+with status, allotted maximum, and remaining balance. Only unpaid allotments
+remain in the separate plans section, avoiding duplicate display.
+
+Actual amounts contribute immediately to totals, dashboard balances, budget
+progress, and yearly charts. A 2,000 allotment with 500 paid records and counts
+500; the remaining 1,500 stays planned. Changing Paid to Partial replaces the
+recorded amount with the new actual; changing to Unpaid removes it from records
+and totals, preserving the allotment. The maximum is never counted as an actual.
+Individual payment dates are not tracked: recurring actuals use the cycle's first
+day and follow selected record-date filters.
+
+The canonical `/entries` endpoint excludes older generated records matching
+a saved allotment and returns its positive actual once, regardless of paid
+confirmation. These records have `isRecurringAllotment: true`, `recurringStatus`,
+and `recurringAllottedAmount`. They are read-only in ordinary entry CRUD; status
+changes use the recurring API. Finance-only viewers receive their permitted
+actuals without Recurring View. Original generated rows remain stored, not deleted.
+An allotment keeps a snapshot of its name, type, budget group, notes,
+and amount; later template edits, pausing, or deletion do not change that cycle.
+Repeat creation only adds missing active templates and never resets actuals.
+Editing defaults affects only newly created allotments, not existing cycles.
+Paid defaults follow the template's latest maximum; partial defaults must be
+positive, below that maximum, and use at most two decimal places. Old templates
+default to Yet to pay until explicitly configured.
+For a 2,000 allotment, recording 500 actual leaves 1,500 remaining. Statuses are
+Yet to pay, Partially paid, and Paid; income uses receipt labels. Partial actuals
+support two decimal places and must be between zero and the allotted amount.
+Balances use cents. Previous browser-only storage is left untouched but is
+neither read as a fallback nor automatically uploaded or merged into shared
+workspace data. Existing browser-only values are not automatically imported.
+
+The backend isolates allotments by workspace, template ID, and cycle. Workspace
+access is derived from the authenticated HttpOnly cookie, not client account IDs.
+Recurring Add permission creates allotments; Recurring Edit saves statuses and
+confirms paid items. The original planned maximum remains unchanged.
+API failures are shown explicitly with Retry, never hidden by local data.
+The old browser-storage reset controls are removed to avoid deleting shared data.
+Finance and recurring queries refresh on focus and every 30 seconds; mutations refresh the
+cycle, finance records, and recurring overview caches.
+EMI remains in Needs; Financial Goals contributions remain Savings.
+
+Recurring APIs under `/workspace/:workspaceId/finance`:
+
+| Method | Path | Payload / query |
+| --- | --- | --- |
+| GET | `/recurring/allotments` | Optional `cycleStart` query; otherwise all cycles |
+| POST | `/recurring/allotments` | `{ cycleStart }`; snapshots active server templates |
+| PATCH | `/recurring/allotments/:templateId` | `{ cycleStart, actualAmount }` |
+| POST | `/recurring/allotments/apply` | `{ cycleStart }`; confirms paid items idempotently |
+
+Before deploying the backend, apply its
+`src/database/recurring-allotments.sql` after the existing finance schema.
+Then apply `src/database/recurring-template-defaults.sql` to add template defaults.
+Deploy the updated backend before the frontend. Development TypeORM
+synchronization also creates the new table.
+
+Run recurring contracts, API-hook, and legacy-data helper tests with
+`node --experimental-strip-types --test src/libs/recurring-payments.test.mjs`.
 
 Phase 1 has no separate Transactions page. Mobile navigation provides Home,
 Income, a central Add button, Expenses, and More. Add offers Income, Expense,
@@ -151,9 +252,10 @@ workspace amounts for Needs, Wants, Financial Goals, and Debt. Monthly expense
 budgets sum the saved expense-group targets included in the rule. Remaining
 amounts, progress meters, and warnings also use these targets, including an
 explicit zero. Separately labeled rule guides show percentage-based allocations
-for comparison, never overrides of manually edited targets. Recurring generation
-warns against the saved targets; recorded amounts and cash-flow balances remain
-based on actual records.
+for comparison, never overrides of manually edited targets. Local recurring
+maximums are excluded; recorded amounts and cash-flow balances
+use canonical API finance entries, including paid and partial recurring actuals,
+without double counting.
 The dashboard's monthly planned surplus is the income target minus saved
 targets for the groups in the current rule, including Debt only when enabled.
 It is independent of date filters and recorded transactions; a negative result
@@ -163,14 +265,22 @@ to all three finance modules.
 The dashboard opens with a cash-flow overview, color-coded module cards, a
 yearly comparison, budget-group breakdown, saved-target progress, recent
 activity, and a recurring-contributions button beside the heading. The button
-shows a pending count and opens a modal with the cycle, pending totals, items,
-and generation action. The modal separates cycle selection, per-module totals,
-visible pending items, guidance, and a persistent action footer with shared
-primary, secondary, and tertiary buttons. Generation still requires a separate confirmation.
+shows how many active templates have not yet been allotted for the cycle and opens
+a modal with cycle selection, allotments, actual amounts, and remaining balances.
+Creating server allotments requires confirmation and initializes new items from
+template defaults. Positive actual amounts count immediately; only the maximum
+and remaining amount stay planned.
 Cards, budget rows,
 activity, and chart links open the corresponding module. Record links retain
 the selected date range; yearly chart bars open their own workspace cycle.
 The surplus card opens workspace settings only when settings View is allowed.
+The shared recorded-date filter shows a compact, locale-formatted date range
+and its active selection. This cycle, Last cycle, and Today shortcuts are
+available directly in the toolbar, including on mobile. The date button opens
+the existing single-day/range calendar with explicit Apply and Cancel actions;
+custom changes are not applied until confirmed. Both endpoints are inclusive,
+and cycle shortcuts respect the workspace's configured start day. Date filters
+do not change monthly targets or the independent yearly chart.
 Dashboard quick-add buttons open the shared income, expense, or savings form
 in a dashboard modal without navigating away. Saving refreshes dashboard
 records, totals, charts, and budgets. The default entry date is today when
@@ -189,8 +299,9 @@ or remove members. Income, Expenses, Savings, and Recurring have independent
 View/Add/Edit/Delete permissions; workspace settings has View/Edit. Granting
 an action also grants View; clearing View clears that module's other actions.
 Only owners can manage members or delete a workspace. Recurring permissions
-cover all templates, while generation also requires Add access to every pending
-destination module. Phase 1 does not send emails or require acceptance.
+cover all templates. Allotments require Recurring Add; actual
+updates require Recurring Edit, not finance-module Add permissions.
+Phase 1 does not send emails or require acceptance.
 
 The backend must apply `src/database/workspace-members.sql` and return workspace
 `access` metadata. Navigation and actions fail closed without this metadata;

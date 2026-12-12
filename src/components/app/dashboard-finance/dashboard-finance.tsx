@@ -1,29 +1,33 @@
 import { Button, Chip, Modal, toast } from "@heroui/react";
-import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronRight, Clock3, Info, Plus, Repeat2, Settings2, Target, Wallet, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, ChevronDown, ChevronRight, Clock3, Plus, Repeat2, Settings2, Target, Wallet, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { budgetGroupLabels, budgetGroups } from "../../../@types/budget-group.type";
 import type { WorkspaceType } from "../../../@types/workspace.type";
 import { useFinanceEntries, useFinanceMutations, useRecurringPreview } from "../../../hooks/finance-preview.hook";
 import { useGetSelectedWorkspace, useWorkspace } from "../../../hooks/workspace.hook";
-import { budgetAmount, displayFinanceDate, financeKindLabels, financeModulePath, getFinanceGroups, getPendingRecurring, getWorkspaceCycle, localDate, sumEntryAmounts } from "../../../libs/finance-preview";
+import { budgetAmount, displayFinanceDate, financeKindLabels, financeModulePath, getFinanceGroups, getWorkspaceCycle, localDate, sumEntryAmounts } from "../../../libs/finance-preview";
 import type { FinanceDateRange, FinanceEntryValues, FinanceKind } from "../../../libs/finance-preview";
 import { getAnnualFinance, getExpenseBreakdown } from "../../../libs/dashboard-summary";
 import { extractApiErrorMessage } from "../../../libs/api";
 import { getBudgetRule, getConfiguredBudgetTargets } from "../../../pages/app/workspace/budget-rule";
-import { WorkspaceCycle } from "../../workspace-cycle/workspace-cycle";
+import { RecurringAllotments } from "../../recurring-allotments/recurring-allotments";
+import { useRecurringAllotments, useRecurringPayments } from "../../../hooks/recurring-payments.hook";
+import { useProfile } from "../../../hooks/profile.hook";
+import { getPaidAllotmentsToApply, getPendingAllotments } from "../../../libs/recurring-payments";
 import { RecordDateFilter } from "../../record-date-filter/record-date-filter";
 import { AnnualFinanceChart, ExpenseBudgetGroupChart } from "./dashboard-charts";
 import { canWorkspace } from "../../../libs/workspace-access";
 import { FinanceEntryForm } from "../../finance-entry-form/finance-entry-form";
 import "./dashboard-finance.css";
+import { AppPageSkeleton } from "../app-loading/app-loading";
 
 export function DashboardFinance() {
     const { workspaceData, workspaceError, workspaceIsLoading } = useWorkspace();
     const { selectedWorkspace } = useGetSelectedWorkspace();
     const workspace = workspaceData?.find((item) => item.id === selectedWorkspace) ?? workspaceData?.[0];
     if (workspaceError) return <p role="alert">{extractApiErrorMessage(workspaceError)}</p>;
-    if (workspaceIsLoading) return <p role="status">Loading workspaces...</p>;
+    if (workspaceIsLoading) return <AppPageSkeleton variant="dashboard" />;
     if (!workspace) return <p role="alert">Select a workspace to view the dashboard.</p>;
     return <WorkspaceDashboard key={workspace.id} workspace={workspace} />;
 }
@@ -33,15 +37,21 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
     const canViewAllFinance = (["income", "expense", "savings"] as const).every((kind) => canWorkspace(workspace, kind));
     const { entries, isLoading: entriesLoading, error: entriesError } = useFinanceEntries(workspace.id);
     const { saveEntry, isPending: isEntryPending } = useFinanceMutations(workspace.id);
-    const { recurring, generateCycle, isPending, isLoading: recurringLoading, error: recurringError } = useRecurringPreview(workspace.id, canViewRecurring);
+    const { recurring, isLoading: recurringLoading, error: recurringError } = useRecurringPreview(workspace.id, canViewRecurring);
+    const { getProfile: profile } = useProfile();
     const [selectedDates, setSelectedDates] = useState<FinanceDateRange | null>(null);
     const [recurringDate, setRecurringDate] = useState<string | null>(null);
     const [isRecurringOpen, setIsRecurringOpen] = useState(false);
-    const [isConfirmOpen, setIsConfirmOpen] = useState(false);
     const [entryKind, setEntryKind] = useState<FinanceKind | null>(null);
     const dates = selectedDates ?? getWorkspaceCycle(workspace.cycleStartDate ?? 1);
     const today = localDate(new Date());
     const cycle = getWorkspaceCycle(workspace.cycleStartDate ?? 1, 0, recurringDate ? new Date(`${recurringDate}T12:00:00`) : new Date());
+    const recurringScope = canViewRecurring && profile?.id ? { accountId: profile.id, workspaceId: workspace.id, cycleStart: cycle.start } : null;
+    const { allotments, applyPaidAllotments, isApplying } = useRecurringAllotments(recurringScope);
+    const { payments, isSaving: paymentsSaving } = useRecurringPayments(recurringScope);
+    const paidToApply = allotments && payments ? getPaidAllotmentsToApply(allotments, payments) : [];
+    const canApplyPaid = canWorkspace(workspace, "recurring", "edit") && !!allotments && !!payments
+        && Object.keys(allotments).length > 0 && !isApplying && !paymentsSaving;
     const [chartYear, setChartYear] = useState(() => Number(cycle.start.slice(0, 4)));
     const rule = getBudgetRule(workspace);
     const groups = budgetGroups.filter((group) => rule?.data[group] !== undefined);
@@ -49,7 +59,6 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
     const currency = workspace.currency ?? "INR";
     const money = (amount: number) => new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount);
     const filteredEntries = entries.filter((entry) => entry.date >= dates.start && entry.date <= dates.end);
-    const recurringEntries = entries.filter((entry) => entry.date >= cycle.start && entry.date <= cycle.end);
     const income = sumEntryAmounts(filteredEntries.filter((entry) => entry.kind === "income"));
     const expenses = sumEntryAmounts(filteredEntries.filter((entry) => entry.kind === "expense"));
     const savings = sumEntryAmounts(filteredEntries.filter((entry) => entry.kind === "savings"));
@@ -64,17 +73,7 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
     const expenseTarget = sumEntryAmounts(groups.filter((group) => group !== "savings").map((group) => ({ amount: configuredTargets[group] })));
     const annualData = getAnnualFinance(entries, workspace.cycleStartDate ?? 1, chartYear);
     const budgetGroupData = getExpenseBreakdown(filteredEntries).filter((item) => groups.includes(item.group) || item.amount > 0);
-    const pending = getPendingRecurring(recurring, entries, cycle.start);
-    const canGenerate = canWorkspace(workspace, "recurring", "add") && pending.every((template) => canWorkspace(workspace, template.kind, "add"));
-    const invalid = pending.filter((template) => template.kind !== "income" && !getFinanceGroups(template.kind, groups).includes(template.budgetGroup));
-    const activeCount = recurring.templates.filter((template) => template.isActive).length;
-    const pausedCount = recurring.templates.length - activeCount;
-    const appliedCount = activeCount - pending.length;
-    const recurringTotals = (["income", "expense", "savings"] as const).map((kind) => ({
-        kind,
-        label: financeKindLabels[kind],
-        amount: sumEntryAmounts(pending.filter((template) => template.kind === kind)),
-    }));
+    const pending = allotments ? getPendingAllotments(recurring.templates, allotments) : [];
     const metrics = [
         { kind: "income" as const, label: "Income received", amount: income, target: workspace.incomePerMonth ?? 0, targetLabel: "Monthly income target", Icon: ArrowDownLeft, color: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300", accent: "border-t-blue-500!", isExpense: false },
         { kind: "expense" as const, label: "Expenses recorded", amount: expenses, target: expenseTarget, targetLabel: `Needs + Wants${groups.includes("debt") ? " + Debt" : ""} targets`, Icon: ArrowUpRight, color: "bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300", accent: "border-t-orange-500!", isExpense: true },
@@ -103,7 +102,7 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
     };
 
     if (entriesError || recurringError) return <p role="alert">{extractApiErrorMessage(entriesError || recurringError)}</p>;
-    if (entriesLoading || recurringLoading) return <p role="status">Loading dashboard...</p>;
+    if (entriesLoading || recurringLoading) return <AppPageSkeleton variant="dashboard" />;
 
     return (
         <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-4 sm:gap-6">
@@ -119,7 +118,7 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
                 <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     {canViewRecurring && <Button variant="secondary" className="dashboard-recurring-trigger" aria-haspopup="dialog" onPress={() => setIsRecurringOpen(true)}>
                         <Repeat2 size={18} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Recurring contributions</span>
-                        {pending.length > 0 && <span className="dashboard-recurring-count rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800 dark:bg-blue-900 dark:text-blue-200">{pending.length}<span className="sr-only"> pending</span></span>}
+                        {pending.length > 0 && <span className="dashboard-recurring-count rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800 dark:bg-blue-900 dark:text-blue-200">{pending.length}<span className="sr-only"> ready to allot</span></span>}
                     </Button>}
                     {canWorkspace(workspace, "workspace") && <Link to="/app/workspaces" className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl text-sm font-medium text-blue-700 focus-visible:outline-2 focus-visible:outline-blue-500 dark:text-blue-300 sm:min-h-0 sm:min-w-0"><span className="sr-only sm:not-sr-only">Workspace settings</span><Settings2 size={20} className="sm:hidden" aria-hidden="true" /><ChevronRight size={16} className="hidden sm:block" aria-hidden="true" /></Link>}
                 </div>
@@ -136,67 +135,26 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
                                         <Modal.Heading className="text-lg font-semibold tracking-tight">Recurring contributions</Modal.Heading>
                                         <p className="mt-1 break-words text-xs text-gray-500 dark:text-gray-400">{workspace.name}</p>
                                     </div>
-                                    <Button variant="tertiary" size="sm" isIconOnly aria-label="Close recurring contributions" onPress={() => setIsRecurringOpen(false)}><X size={18} aria-hidden="true" /></Button>
+                                    <Button variant="tertiary" size="sm" isIconOnly isDisabled={isApplying} aria-label="Close recurring contributions" onPress={() => setIsRecurringOpen(false)}><X size={18} aria-hidden="true" /></Button>
                                 </div>
                             </Modal.Header>
                             <Modal.Body>
-                                <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800/50">
-                                    <WorkspaceCycle cycle={cycle} startDay={workspace.cycleStartDate ?? 1} onChange={({ start }) => setRecurringDate(start)} />
-                                    <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Full workspace cycle, independent of dashboard record dates.</p>
-                                </div>
-                                <section aria-label="Pending recurring totals">
-                                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                                        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Ready for this cycle</h3>
-                                        <Chip className={pending.length > 0 ? "bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200" : "bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"}>{activeCount === 0 ? "No active templates" : pending.length > 0 ? `${pending.length} pending` : "Up to date"}</Chip>
-                                    </div>
-                                    <div className="grid gap-2 sm:grid-cols-3">
-                                        {recurringTotals.map((item, index) => {
-                                            const metric = metrics[index];
-                                            return <div key={item.kind} className="flex min-w-0 items-center gap-3 rounded-xl border border-gray-200 p-3 dark:border-gray-800 sm:block">
-                                                <span className={`inline-flex shrink-0 rounded-lg p-1.5 ${metric.color}`}><metric.Icon size={15} aria-hidden="true" /></span>
-                                                <p className="text-xs text-gray-500 dark:text-gray-400 sm:mt-2">{item.label}</p>
-                                                <p className="ml-auto min-w-0 break-words text-right text-base font-semibold tabular-nums text-gray-900 dark:text-gray-100 sm:ml-0 sm:mt-1 sm:text-left">{money(item.amount)}</p>
-                                            </div>;
-                                        })}
-                                    </div>
-                                    <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
-                                        <span className="inline-flex items-center gap-1"><Check size={13} aria-hidden="true" />{appliedCount} applied</span>
-                                        <span>{pausedCount} paused</span>
-                                    </p>
-                                </section>
-                                {pending.length > 0 ? <section aria-label="Pending recurring items">
-                                    <h3 className="mb-2 text-sm font-semibold text-gray-900 dark:text-gray-100">Entries to generate</h3>
-                                    <ul className="divide-y divide-gray-100 dark:divide-gray-800">
-                                        {pending.map((template) => {
-                                            const metric = metrics[template.kind === "income" ? 0 : template.kind === "expense" ? 1 : 2];
-                                            return <li key={template.id} className="flex items-center gap-3 py-3">
-                                                <span className={`shrink-0 rounded-lg p-2 ${metric.color}`}><metric.Icon size={16} aria-hidden="true" /></span>
-                                                <div className="min-w-0 flex-1">
-                                                    <p className="break-words text-sm font-medium text-gray-900 dark:text-gray-100">{template.name}</p>
-                                                    <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{financeKindLabels[template.kind]}{template.kind !== "income" ? ` / ${budgetGroupLabels[template.budgetGroup]}` : ""}</p>
-                                                </div>
-                                                <span className="max-w-[45%] break-words text-right text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-100">{money(template.amount)}</span>
-                                            </li>;
-                                        })}
-                                    </ul>
-                                </section> : <div className="rounded-xl border border-dashed border-gray-200 px-4 py-6 text-center dark:border-gray-700">
-                                    {activeCount === 0 ? <Repeat2 size={24} className="mx-auto text-gray-400" aria-hidden="true" /> : <Check size={24} className="mx-auto text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
-                                    <p role="status" className="mt-2 text-sm font-medium text-gray-900 dark:text-gray-100">{activeCount === 0 ? "Build your monthly routine" : "You're all set for this cycle"}</p>
-                                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{activeCount === 0 ? "Create or resume templates for salary, groceries, EMI, or SIP." : "All active recurring items have already been applied."}</p>
-                                </div>}
-                                {invalid.length > 0 && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Update or pause items outside the current budget rule before generating: {invalid.map((template) => template.name).join(", ")}.</p>}
-                                <div className="flex items-start gap-2 rounded-xl bg-blue-50 p-3 text-xs leading-relaxed text-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
-                                    <Info size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
-                                    <p>Creates only missing entries dated {displayFinanceDate(cycle.start)}. These are records, not automatic payments. Previously generated items won't be duplicated, even if edited or deleted.</p>
-                                </div>
-                                {!canGenerate && <p role="note" className="text-xs text-gray-500 dark:text-gray-400">Generation requires Recurring Add access and Add access to every pending item's destination module.</p>}
+                                <RecurringAllotments workspace={workspace} templates={recurring.templates} cycle={cycle} onCycleChange={({ start }) => setRecurringDate(start)} />
+                                <p role="status" className="text-xs text-gray-500 dark:text-gray-400">{paidToApply.length > 0 ? `${paidToApply.length} fully paid or received ${paidToApply.length === 1 ? "item is" : "items are"} ready to confirm.` : "No new fully paid items to confirm."} Paid and partial actuals already count toward records and totals. Confirmation does not add them again; unpaid items remain plans.</p>
                             </Modal.Body>
                             <Modal.Footer>
                                 <Link to="/app/recurring" className="button button--md button--tertiary min-[480px]:col-span-2 sm:mr-auto">Manage templates<ArrowUpRight size={15} aria-hidden="true" /></Link>
-                                <Button variant="secondary" onPress={() => setIsRecurringOpen(false)}>Close</Button>
-                                <Button variant="primary" aria-label="Generate recurring entries" isDisabled={!canGenerate || isPending || pending.length === 0 || invalid.length > 0} onPress={() => setIsConfirmOpen(true)}>
-                                    Generate entries<ChevronRight size={16} aria-hidden="true" />
-                                </Button>
+                                <Button variant="secondary" isDisabled={isApplying} onPress={() => setIsRecurringOpen(false)}>Close</Button>
+                                {canWorkspace(workspace, "recurring", "edit") && <Button variant="primary" isDisabled={!canApplyPaid} onPress={async () => {
+                                    if (!canApplyPaid) return;
+                                    try {
+                                        const { count } = await applyPaidAllotments();
+                                        if (count === 0) toast.warning("No new fully paid items to confirm. Paid and partial actuals already count toward totals.");
+                                        else toast.success(`Confirmed ${count} fully paid ${count === 1 ? "item" : "items"}. Recorded amounts were not duplicated.`);
+                                    } catch (error) {
+                                        toast.warning(extractApiErrorMessage(error));
+                                    }
+                                }}>{isApplying ? "Confirming..." : `Confirm paid items${paidToApply.length > 0 ? ` (${paidToApply.length})` : ""}`}</Button>}
                             </Modal.Footer>
                         </Modal.Dialog>
                     </Modal.Container>
@@ -205,7 +163,7 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
             {!canViewAllFinance && <p role="note" className="rounded-lg border border-blue-200 p-3 text-sm dark:border-blue-800">This dashboard shows only modules you can view. Combined balances and the yearly comparison are unavailable without View access to Income, Expenses, and Savings.</p>}
             <div className="rounded-xl border border-gray-200/80 bg-white px-4 py-3 dark:border-gray-800 dark:bg-gray-900">
                 <RecordDateFilter value={dates} cycleStartDay={workspace.cycleStartDate ?? 1} onChange={setSelectedDates} />
-                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Your overview follows these dates. Budget targets are monthly references, not prorated.</p>
+                <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">Filters overview records, not monthly targets or the yearly chart.</p>
             </div>
             {canViewAllFinance && <section aria-label="Cash flow overview" className="dashboard-hero">
                 <div className="grid gap-4 sm:gap-7 lg:grid-cols-[1.1fr_1fr] lg:gap-10">
@@ -345,7 +303,7 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
                         <div>
                             <p className="dashboard-eyebrow mb-1">Workspace ledger</p>
                             <h2 className="dashboard-panel-heading">Recent activity</h2>
-                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Latest five records in the selected dates.</p>
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Latest five actual records, including paid and partial recurring amounts.</p>
                         </div>
                         <span className="rounded-lg border border-gray-200 p-2 text-gray-400 dark:border-gray-700"><Clock3 size={18} aria-hidden="true" /></span>
                     </header>
@@ -364,6 +322,7 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
                                         <div className="min-w-0 flex-1">
                                             <p className="break-words text-sm font-medium">{entry.name}</p>
                                             <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">{financeKindLabels[entry.kind]} &middot; <time dateTime={entry.date}>{displayFinanceDate(entry.date)}</time></p>
+                                            {entry.isRecurringAllotment && <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">Submitted recurring amount</p>}
                                         </div>
                                         <span className={`min-w-0 max-w-[45%] break-words text-right text-sm font-semibold tabular-nums ${entry.kind === "income" ? "text-blue-700 dark:text-blue-300" : ""}`}>{entry.kind === "income" ? "+" : "-"}{money(entry.amount)}</span>
                                         <ChevronRight size={14} className="hidden shrink-0 text-gray-400 sm:block" aria-hidden="true" />
@@ -378,8 +337,8 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
                 </section>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-gray-500 dark:text-gray-400">
-                <span className="inline-flex items-center gap-1.5"><Check size={13} aria-hidden="true" />Based on saved workspace records</span>
-                <span>Monthly targets &middot; Savings counted once &middot; Recurring entries require confirmation</span>
+                <span className="inline-flex items-center gap-1.5"><Check size={13} aria-hidden="true" />Workspace records + paid and partial recurring actuals</span>
+                <span>Monthly targets &middot; Savings counted once &middot; Allotted maximums are not deducted</span>
             </div>
             {entryKind && canWorkspace(workspace, entryKind, "add") && <Modal isOpen onOpenChange={(open) => { if (!open) setEntryKind(null); }}>
                 <Modal.Backdrop>
@@ -408,49 +367,6 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
                     </Modal.Container>
                 </Modal.Backdrop>
             </Modal>}
-            <Modal isOpen={isConfirmOpen && canViewRecurring && canGenerate} onOpenChange={setIsConfirmOpen}>
-                <Modal.Backdrop>
-                    <Modal.Container size="lg">
-                        <Modal.Dialog role="alertdialog" className="recurring-modal">
-                            <Modal.Header><Modal.Heading>Generate this cycle's entries?</Modal.Heading></Modal.Header>
-                            <Modal.Body className="flex flex-col gap-3">
-                                <p className="text-sm">{displayFinanceDate(cycle.start)} - {displayFinanceDate(cycle.end)} &middot; {workspace.name}</p>
-                                <p className="text-sm text-gray-600 dark:text-gray-400">These are recorded entries, not reminders or automatic payments. All will be dated {displayFinanceDate(cycle.start)}. Savings are recorded once, under Financial Goals.</p>
-                                <ul className="divide-y divide-gray-200 dark:divide-gray-700">
-                                    {pending.map((template) => (
-                                        <li key={template.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
-                                            <span className="min-w-0 break-words">{template.name} <span className="text-gray-500 dark:text-gray-400">({financeKindLabels[template.kind]})</span></span>
-                                            <span className="font-medium">{money(template.amount)}</span>
-                                        </li>
-                                    ))}
-                                </ul>
-                                {groups.filter((group) => {
-                                    if (!rule) return false;
-                                    const total = sumEntryAmounts([
-                                        ...recurringEntries.filter((entry) => entry.kind !== "income" && entry.budgetGroup === group),
-                                        ...pending.filter((template) => template.kind !== "income" && template.budgetGroup === group),
-                                    ]);
-                                    return total > configuredTargets[group];
-                                }).length > 0 && <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">These entries will put one or more groups over their saved workspace targets. You can still generate them; budget warnings will be shown on the records pages.</p>}
-                            </Modal.Body>
-                            <Modal.Footer>
-                                <Button variant="secondary" autoFocus onPress={() => setIsConfirmOpen(false)}>Cancel</Button>
-                                <Button variant="primary" isDisabled={isPending || pending.length === 0 || invalid.length > 0} onPress={async () => {
-                                    if (isPending) return;
-                                    try {
-                                        const count = await generateCycle(cycle.start);
-                                        setIsConfirmOpen(false);
-                                        if (count === 0) toast.warning("No new recurring items to apply for this cycle.");
-                                        else toast.success(`Generated ${count} recurring ${count === 1 ? "entry" : "entries"} dated ${displayFinanceDate(cycle.start)}. Choose record dates that include this day to view them.`);
-                                    } catch (error) {
-                                        toast.warning(extractApiErrorMessage(error));
-                                    }
-                                }}>{isPending ? "Generating..." : "Confirm generation"}</Button>
-                            </Modal.Footer>
-                        </Modal.Dialog>
-                    </Modal.Container>
-                </Modal.Backdrop>
-            </Modal>
         </div>
     );
 }

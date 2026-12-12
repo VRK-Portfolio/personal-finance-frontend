@@ -6,14 +6,15 @@ import { CircleExclamationPoint, LogOut, Moon, UserCog, Sun, ChevronDown, Buildi
 import { useEffect, useState } from "react"
 import { useProfile } from "../../../hooks/profile.hook"
 import { useGetSelectedWorkspace, useWorkspace } from "../../../hooks/workspace.hook"
+import { Shimmer } from "../app-loading/app-loading"
 export const AdminHeader = () => {
     const { onLogout, isPending, error } = useLogout();
     const { setSelectedWorkspaceIdFromHook } = useGetSelectedWorkspace();
-    const { workspaceData } = useWorkspace();   
+    const { workspaceData, workspaceIsLoading } = useWorkspace();
     const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null);
     const selectedWorkspace = workspaceData?.find((workspace) => workspace.id === selectedWorkspaceId) ?? workspaceData?.[0];
     const [isDarkMode, setIsDarkMode] = useState(() => localStorage.getItem("theme") === "dark");
-    const { getProfile } = useProfile();
+    const { getProfile, isPending: profileLoading } = useProfile();
     const navigate = useNavigate();
     useEffect(() => {
         document.documentElement.classList.toggle("dark", isDarkMode);
@@ -53,12 +54,13 @@ export const AdminHeader = () => {
         <>
             <header className="cmp-admin-header">
                 <div className="container">
-                    <Link to="/app/dashboard" aria-label="Ledger home" className={workspaceData?.length ? "hidden lg:block" : ""}>
+                    <Link to="/app/dashboard" aria-label="Ledger home" className={workspaceData?.length || workspaceIsLoading ? "hidden lg:block" : ""}>
                         <img src="/logo.png" alt="Logo" className="dark:hidden" />
                         <img src="/logo-dark.png" alt="Logo" className="hidden dark:block" />
                     </Link>
-                    <nav aria-label="Account and workspace" className={workspaceData?.length ? "min-w-0 flex-1 lg:flex-none" : ""}>
+                    <nav aria-label="Account and workspace" className={workspaceData?.length || workspaceIsLoading ? "min-w-0 flex-1 lg:flex-none" : ""}>
                         <ul className="cmp-admin-header__nav">
+                            {workspaceIsLoading && <li className="cmp-admin-header__workspace"><Shimmer className="h-12 w-40 sm:w-56" /></li>}
                             {
                                 !!workspaceData?.length && (
                                     <li className="cmp-admin-header__workspace">
@@ -113,7 +115,7 @@ export const AdminHeader = () => {
                                 <Dropdown>
                                     <Dropdown.Trigger aria-label="Account menu" className="cmp-admin-header__account">
                                         <Avatar className="size-9 text-sm lg:size-8">
-                                            {getInitials()}
+                                            {profileLoading ? <Shimmer className="size-full rounded-full" /> : getInitials()}
                                         </Avatar>
                                     </Dropdown.Trigger>
                                     <Dropdown.Popover>

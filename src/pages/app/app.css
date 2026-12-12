@@ -6,9 +6,20 @@
 
         .pg-app-content {
             @apply flex flex-1;
+            --app-sidebar-width: 14rem;
+
+            &.pg-app-content--sidebar-collapsed {
+                --app-sidebar-width: 4.5rem;
+            }
 
             .pg-app-sidebar {
-                @apply hidden w-56 shrink-0 border-r border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 lg:block;
+                @apply hidden shrink-0 border-r border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 lg:block;
+                width: var(--app-sidebar-width);
+                transition: width 180ms ease;
+
+                @media (prefers-reduced-motion: reduce) {
+                    transition: none;
+                }
             }
 
             .pg-app-main {

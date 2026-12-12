@@ -19,6 +19,7 @@ export function useFinanceEntries(workspaceId: string) {
         queryKey: [...financeEntriesKey(workspaceId), access],
         queryFn: async () => apiData((await api.get<Awaited<ApiResponse<FinanceEntry[]>>>(`${financeUrl(workspaceId)}/entries`)).data),
         enabled: !!workspaceId && !!access,
+        refetchInterval: 30000,
     });
     return { entries: query.data ?? [], isLoading: query.isLoading, error: query.error };
 }
@@ -65,20 +66,12 @@ export function useRecurringPreview(workspaceId: string, enabled = true) {
         mutationFn: async (id: string) => apiData((await api.delete<Awaited<ApiResponse<{ id: string }>>>(`${url}/${id}`)).data),
         onSuccess,
     });
-    const generate = useMutation({
-        mutationFn: async (cycleStart: string) => apiData((await api.post<Awaited<ApiResponse<{ count: number }>>>(`${url}/generate`, { cycleStart })).data).count,
-        onSuccess: () => Promise.all([
-            onSuccess(),
-            queryClient.invalidateQueries({ queryKey: financeEntriesKey(workspaceId) }),
-        ]),
-    });
     return {
         recurring: (enabled ? query.data : undefined) ?? { templates: [], applications: [] },
         isLoading: enabled && query.isLoading,
         error: enabled ? query.error : null,
         saveTemplate: save.mutateAsync,
         deleteTemplate: remove.mutateAsync,
-        generateCycle: generate.mutateAsync,
-        isPending: save.isPending || remove.isPending || generate.isPending,
+        isPending: save.isPending || remove.isPending,
     };
 }

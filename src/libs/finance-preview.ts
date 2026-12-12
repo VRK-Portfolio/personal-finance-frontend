@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { budgetGroups } from "../@types/budget-group.type";
+import type { RecurringPaymentStatus } from "./recurring-payments";
 
 export type FinanceKind = "income" | "expense" | "savings";
 export type BudgetGroup = typeof budgetGroups[number];
@@ -31,9 +32,17 @@ export type FinanceEntry = Omit<FinanceEntryValues, "amount"> & {
     amount: number;
     recurringTemplateId?: string;
     recurringCycleStart?: string;
+    isRecurringAllotment?: boolean;
+    recurringStatus?: Exclude<RecurringPaymentStatus, "unpaid">;
+    recurringAllottedAmount?: number;
 };
 
-export type RecurringTemplate = Pick<FinanceEntry, "id" | "name" | "kind" | "amount" | "budgetGroup" | "notes"> & {
+export type RecurringTemplateDefaults = {
+    defaultPaymentStatus: RecurringPaymentStatus;
+    defaultPartialAmount: number;
+};
+
+export type RecurringTemplate = Pick<FinanceEntry, "id" | "name" | "kind" | "amount" | "budgetGroup" | "notes"> & Partial<RecurringTemplateDefaults> & {
     isActive: boolean;
 };
 

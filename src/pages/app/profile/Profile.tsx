@@ -3,11 +3,12 @@ import { Mail, Phone, ShieldCheck, UserRound } from "lucide-react";
 import { useProfile } from "../../../hooks/profile.hook";
 import { extractApiErrorMessage } from "../../../libs/api";
 import { PageHeader } from "../../../components/app/page-header/page-header";
+import { AppPageSkeleton } from "../../../components/app/app-loading/app-loading";
 
 export function Profile() {
     const { getProfile: profile, isPending, profileError, refetchProfile, isFetching } = useProfile();
 
-    if (isPending) return <p role="status">Loading your profile...</p>;
+    if (isPending) return <AppPageSkeleton variant="profile" />;
     if (profileError) {
         return (
             <div className="flex flex-col items-start gap-3">
