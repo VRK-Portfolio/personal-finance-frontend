@@ -63,6 +63,29 @@ and login/register forms do not have artificial loading placeholders.
 Run loading-state regression tests with
 `node --experimental-strip-types --test src/components/app/app-loading/app-loading.test.mjs`.
 
+## Basic PWA setup
+
+Production builds generate a web app manifest, install icons, and a service
+worker with `vite-plugin-pwa`. Ledger launches at `/app/dashboard` in standalone
+mode; the normal authentication check still applies. Install it using the
+browser's Install app option, or Safari's Share > Add to Home Screen on iOS.
+Installation requires HTTPS (localhost is supported for testing).
+
+Only built JavaScript, CSS, HTML, fonts, and explicitly listed branding assets
+are precached. Financial records and authenticated API responses are never
+cached by the service worker. Authentication and finance operations still
+require an internet connection; offline financial access and synchronization
+are not part of this basic setup.
+
+Updates wait until all app tabs/windows are closed and reopened, rather than
+forcing a reload while a form is being edited. Service worker registration is
+disabled during `npm run dev`. Test a production build with `npm run build`
+and `npm run preview`; Vercel serves the worker and registration script with
+revalidation headers.
+
+Icons were generated from `public/5-icon-light.svg` using
+`npm exec --yes --package=@vite-pwa/assets-generator -- pwa-assets-generator --preset minimal --override=false public/5-icon-light.svg`.
+
 ## Routes
 
 - `/`: Responsive Ledger landing page with a product overview, budgeting,
