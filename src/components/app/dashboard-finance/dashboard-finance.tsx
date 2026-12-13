@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { budgetGroupLabels, budgetGroups } from "../../../@types/budget-group.type";
 import type { WorkspaceType } from "../../../@types/workspace.type";
-import { useCurrentWorkspaceCycle, useFinanceEntries, useFinanceMutations, useRecurringPreview } from "../../../hooks/finance-preview.hook";
+import { useCurrentWorkspaceCycle, useFinanceBalance, useFinanceEntries, useFinanceMutations, useRecurringPreview } from "../../../hooks/finance-preview.hook";
 import { useGetSelectedWorkspace, useWorkspace } from "../../../hooks/workspace.hook";
 import { budgetAmount, displayFinanceDate, financeKindLabels, financeModulePath, getFinanceGroups, getWorkspaceCycle, localDate, sumEntryAmounts } from "../../../libs/finance-preview";
 import type { FinanceDateRange, FinanceEntryValues, FinanceKind } from "../../../libs/finance-preview";
@@ -21,7 +21,6 @@ import { canWorkspace } from "../../../libs/workspace-access";
 import { FinanceEntryForm } from "../../finance-entry-form/finance-entry-form";
 import "./dashboard-finance.css";
 import { AppPageSkeleton } from "../app-loading/app-loading";
-import { FinanceCarryForward } from "../../finance-carry-forward/finance-carry-forward";
 
 export function DashboardFinance() {
     const { workspaceData, workspaceError, workspaceIsLoading } = useWorkspace();
@@ -46,6 +45,7 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
     const [entryKind, setEntryKind] = useState<FinanceKind | null>(null);
     const currentCycle = useCurrentWorkspaceCycle(workspace.cycleStartDate ?? 1);
     const dates = selectedDates ?? currentCycle;
+    const { balance, isLoading: balanceLoading, error: balanceError, refetch: refetchBalance } = useFinanceBalance(workspace, dates);
     const today = localDate(new Date());
     const cycle = recurringDate ? getWorkspaceCycle(workspace.cycleStartDate ?? 1, 0, new Date(`${recurringDate}T12:00:00`)) : currentCycle;
     const recurringScope = canViewRecurring && profile?.id ? { accountId: profile.id, workspaceId: workspace.id, cycleStart: cycle.start } : null;
@@ -66,7 +66,7 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
     const savings = sumEntryAmounts(filteredEntries.filter((entry) => entry.kind === "savings"));
     const allocated = sumEntryAmounts(filteredEntries.filter((entry) => entry.kind !== "income"));
     const remaining = Math.round(((workspace.incomePerMonth ?? 0) - allocated) * 100) / 100;
-    const recordedBalance = Math.round((income - allocated) * 100) / 100;
+    const recordedBalance = balance?.closingBalance;
     const recentEntries = filteredEntries.filter((entry) => canWorkspace(workspace, entry.kind))
         .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
     const configuredTargets = getConfiguredBudgetTargets(workspace);
@@ -167,13 +167,17 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
                 <RecordDateFilter value={dates} cycleStartDay={workspace.cycleStartDate ?? 1} onChange={setSelectedDates} />
                 <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">Filters overview records, not monthly targets or the yearly chart.</p>
             </div>
-            <FinanceCarryForward workspace={workspace} dates={dates} />
             {canViewAllFinance && <section aria-label="Cash flow overview" className="dashboard-hero">
                 <div className="grid gap-4 sm:gap-7 lg:grid-cols-[1.1fr_1fr] lg:gap-10">
                     <div className="min-w-0">
                         <p className="flex items-center gap-2 text-sm font-medium text-blue-100"><Wallet size={17} aria-hidden="true" />Recorded balance</p>
-                        <p className={`mt-3 break-words text-4xl font-semibold tracking-tight sm:text-5xl ${recordedBalance < 0 ? "text-rose-300" : "text-white"}`}>{money(recordedBalance)}</p>
-                        <p className="mt-3 max-w-md text-xs leading-relaxed text-blue-100 sm:text-sm"><span className="sm:hidden">Income minus expenses and savings. Not a bank balance.</span><span className="hidden sm:inline">What remains from recorded income after expenses and savings for the selected dates. Not a bank account balance.</span></p>
+                        {recordedBalance !== undefined && <p className={`mt-3 break-words text-4xl font-semibold tracking-tight sm:text-5xl ${recordedBalance < 0 ? "text-rose-300" : "text-white"}`}>{money(recordedBalance)}</p>}
+                        {balanceLoading && <p role="status" className="mt-3 text-sm text-blue-100">Loading recorded balance...</p>}
+                        {balanceError && <div className="mt-3">
+                            <p role="alert" className="text-sm text-rose-200">Recorded balance unavailable: {extractApiErrorMessage(balanceError)}</p>
+                            <Button variant="outline" size="sm" className="mt-2" onPress={() => void refetchBalance()}>Retry balance</Button>
+                        </div>}
+                        <p className="mt-3 max-w-md text-xs leading-relaxed text-blue-100 sm:text-sm">Earlier accumulated balance plus recorded income minus expenses and savings for the selected dates. With no earlier records, carry-forward is zero. Not a bank account balance.</p>
                         <div className="dashboard-quick-add mt-4 sm:mt-5">
                             {metrics.filter((metric) => canWorkspace(workspace, metric.kind, "add")).map((metric) => <Button key={metric.kind} variant="outline" size="sm" aria-label={`Add ${financeKindLabels[metric.kind].toLowerCase()}`} aria-haspopup="dialog" isDisabled={isEntryPending || (metric.kind !== "income" && !rule)} onPress={() => setEntryKind(metric.kind)}><Plus size={16} aria-hidden="true" /><span className="capitalize sm:normal-case"><span className="hidden sm:inline">Add </span>{financeKindLabels[metric.kind].toLowerCase()}</span></Button>)}
                         </div>
@@ -190,7 +194,7 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
                                 <span className="flex min-w-0 items-center gap-1 font-semibold sm:gap-2"><span className="break-words">{money(metric.amount)}</span><ChevronRight size={14} className="hidden shrink-0 text-blue-200 sm:block" aria-hidden="true" /></span>
                             </Link>)}
                         </div>
-                        {recordedBalance < 0 && <p className="mt-2 text-xs text-rose-200">Expenses and savings exceed recorded income by {money(-recordedBalance)}.</p>}
+                        {recordedBalance !== undefined && recordedBalance < 0 && <p className="mt-2 text-xs text-rose-200">Recorded balance, including earlier activity, is negative by {money(-recordedBalance)}.</p>}
                         {income === 0 && allocated === 0 && <p className="mt-2 text-xs text-blue-100">Add your first record to bring this overview to life.</p>}
                     </div>
                 </div>

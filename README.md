@@ -241,10 +241,13 @@ EMI remains in Needs; Financial Goals contributions remain Savings.
 
 Recurring APIs under `/workspace/:workspaceId/finance`:
 
-The dashboard and recurring-cycle view show **Opening & closing balance** from
-`GET /balance?start=YYYY-MM-DD&end=YYYY-MM-DD`. Opening carries all prior recorded
-income minus expenses and savings, including negative balances. Closing adds the
-selected period's net movement. Carry-forward is automatic across empty months
+The dashboard's **Recorded balance** and recurring-cycle **Cycle balance** include
+carry-forward directly, using `closingBalance` from
+`GET /balance?start=YYYY-MM-DD&end=YYYY-MM-DD`. No separate opening balance is
+displayed. Earlier recorded income minus expenses and savings, including negative
+balances, is added to the selected period's net movement. With no earlier records,
+carry-forward is zero; older accumulated balances persist through empty months.
+Carry-forward is automatic across empty months
 and year boundaries, recalculates after historical changes, and never creates
 income records or changes budget targets. Combined balances require View access
 to Income, Expenses, and Savings. This is recorded cash flow, not a bank balance.
