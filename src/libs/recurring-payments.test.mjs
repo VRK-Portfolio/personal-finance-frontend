@@ -257,6 +257,134 @@ test('failed submissions preserve stored plans and never report an applied amoun
     assert.equal(storage.getItem(key), before)
 })
 
+test('carry-forward and recurring history render API amounts, refresh after saves, and surface failures', async () => {
+    const { createServer } = await import('vite')
+    const React = await import('react')
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+    const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity }, mutations: { retry: false } } })
+    let api
+    let originalAdapter
+    try {
+        ;({ default: api } = await server.ssrLoadModule('/src/libs/axios-interceptor.ts'))
+        originalAdapter = api.defaults.adapter
+        const { FinanceCarryForward } = await server.ssrLoadModule('/src/components/finance-carry-forward/finance-carry-forward.tsx')
+        const { RecurringAllotments } = await server.ssrLoadModule('/src/components/recurring-allotments/recurring-allotments.tsx')
+        const financeHooks = await server.ssrLoadModule('/src/hooks/finance-preview.hook.ts')
+        const recurringHooks = await server.ssrLoadModule('/src/hooks/recurring-payments.hook.ts')
+        const workspace = { id: 'carry-forward-workspace', name: 'Carry forward workspace', currency: 'INR', cycleStartDate: 1, budgetRule: '50-30-20', access: { isOwner: true, permissions: {} } }
+        const dates = { start: '2027-01-01', end: '2027-01-31' }
+        const scope = { accountId: 'carry-forward-account', workspaceId: workspace.id, cycleStart: dates.start }
+        const previous = { ...recharge, allottedAmount: 2000, actualAmount: 500.55, cycleStart: '2026-12-01', remaining: 1499.45 }
+        const current = { ...recharge, allottedAmount: 2000, actualAmount: 500, cycleStart: dates.start }
+        const base = `/workspace/${workspace.id}/finance`
+        const balanceKey = ['finance-balance', workspace.id, workspace.access, dates.start, dates.end]
+        const historyKey = ['recurring-history', workspace.id, scope.accountId, scope.cycleStart]
+        const cycleKey = ['recurring-cycle', workspace.id, scope.accountId, scope.cycleStart]
+        const calls = []
+        const balance = () => ({ ...dates, openingBalance: -100.05, income: 1000, expenses: current.actualAmount, savings: 0, netMovement: 1000 - current.actualAmount, closingBalance: Math.round((899.95 - current.actualAmount) * 100) / 100 })
+        const history = () => [{ id: recharge.id, name: recharge.name, kind: recharge.kind, currentActual: current.actualAmount, totalActual: (Math.round(current.actualAmount * 100) + 50055) / 100, totalAllotted: 4000, priorOutstanding: 1499.45, outstandingCycles: [previous] }]
+        api.defaults.adapter = async config => {
+            calls.push({ url: config.url, method: config.method, params: config.params })
+            let data
+            if (config.url === `${base}/balance`) data = balance()
+            else if (config.url === `${base}/recurring/history`) data = history()
+            else if (config.url === `${base}/recurring/allotments/${recharge.id}`) {
+                current.actualAmount = JSON.parse(config.data).actualAmount
+                data = [current]
+            } else if (config.url === `${base}/entries`) data = [{ ...recharge, amount: 50, date: dates.start }]
+            else throw new Error(`Unexpected request: ${config.url}`)
+            return { config, status: 200, statusText: 'OK', headers: {}, data: { success: true, data } }
+        }
+        client.setQueryData(['workspace'], [workspace])
+        client.setQueryData(['profile'], { id: scope.accountId, fullName: 'Fixture account' })
+        client.setQueryData(cycleKey, [current])
+        let payments
+        let mutations
+        function Probe() {
+            financeHooks.useFinanceBalance(workspace, dates)
+            recurringHooks.useRecurringHistory(scope)
+            payments = recurringHooks.useRecurringPayments(scope)
+            mutations = financeHooks.useFinanceMutations(workspace.id)
+            return null
+        }
+        const render = (Component, props = {}) => renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(Component, props)))
+        render(Probe)
+        const balanceQuery = client.getQueryCache().find({ queryKey: balanceKey, exact: true })
+        const historyQuery = client.getQueryCache().find({ queryKey: historyKey, exact: true })
+        assert.match(render(FinanceCarryForward, { workspace, dates }), /Loading carry-forward balance/)
+        await balanceQuery.fetch()
+        await historyQuery.fetch()
+        const props = { workspace, templates: [], cycle: dates, onCycleChange: () => {} }
+        const markup = render(RecurringAllotments, props)
+        const money = amount => new Intl.NumberFormat(undefined, { style: 'currency', currency: 'INR' }).format(amount)
+        assert.match(markup, /Opening balance|Closing balance|Earlier outstanding|Overall actual paid/)
+        assert.ok(markup.includes(money(-100.05)))
+        assert.ok(markup.includes(money(399.95)))
+        assert.ok(markup.includes(money(1000.55)))
+        assert.ok(markup.includes(money(1499.45)))
+        assert.match(markup, /Review cycle|Review Mobile recharge cycle 2026-12-01/)
+        assert.match(markup, /Allotted maximum[\s\S]*?2,000/)
+        assert.deepEqual(calls.find(call => call.url === `${base}/balance`).params, dates)
+        assert.deepEqual(calls.find(call => call.url === `${base}/recurring/history`).params, { cycleStart: dates.start })
+        await payments.savePayment({ templateId: recharge.id, amount: 2500.55 })
+        assert.equal(balanceQuery.state.isInvalidated, true)
+        assert.equal(historyQuery.state.isInvalidated, true)
+        await balanceQuery.fetch()
+        await historyQuery.fetch()
+        assert.equal(client.getQueryData(balanceKey).closingBalance, -1600.60)
+        assert.equal(client.getQueryData(historyKey)[0].totalActual, 3001.10)
+        await mutations.saveEntry({ name: 'New expense', kind: 'expense', amount: 50, date: dates.start, budgetGroup: 'needs', notes: '' })
+        assert.equal(balanceQuery.state.isInvalidated, true)
+        for (const query of [balanceQuery, historyQuery]) query.setState({ status: 'error', fetchStatus: 'idle', error: new Error('Carry-forward API unavailable'), errorUpdatedAt: Date.now() })
+        const failed = render(RecurringAllotments, props)
+        assert.match(failed, /Carry-forward balance unavailable|Recurring history unavailable/)
+        assert.match(failed, /Retry balance|Retry history/)
+        assert.doesNotMatch(failed, /Overall actual paid|Closing balance<\/dt>/)
+        const limited = { ...workspace, access: { isOwner: false, permissions: {} } }
+        assert.equal(render(FinanceCarryForward, { workspace: limited, dates }), '')
+        assert.equal(client.getQueryCache().find({ queryKey: ['finance-balance', workspace.id, limited.access, dates.start, dates.end], exact: true }).options.enabled, false)
+    } finally {
+        if (api) api.defaults.adapter = originalAdapter
+        client.clear()
+        await server.close()
+    }
+})
+
+test('the default workspace cycle advances automatically across month and year boundaries', async t => {
+    const { createServer } = await import('vite')
+    const React = await import('react')
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+    const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
+    const client = new QueryClient()
+    try {
+        const { useCurrentWorkspaceCycle } = await server.ssrLoadModule('/src/hooks/finance-preview.hook.ts')
+        t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 31, 23, 59) })
+        let cycle
+        function Probe() {
+            cycle = useCurrentWorkspaceCycle(1)
+            return null
+        }
+        const render = () => renderToStaticMarkup(React.createElement(QueryClientProvider, { client }, React.createElement(Probe)))
+        render()
+        assert.deepEqual(cycle, { start: '2026-12-01', end: '2026-12-31' })
+        t.mock.timers.setTime(new Date(2027, 0, 1, 0, 1).getTime())
+        await client.getQueryCache().find({ queryKey: ['current-workspace-cycle', 1], exact: true }).fetch()
+        render()
+        assert.deepEqual(cycle, { start: '2027-01-01', end: '2027-01-31' })
+        t.mock.timers.setTime(new Date(2027, 1, 1).getTime())
+        await client.getQueryCache().find({ queryKey: ['current-workspace-cycle', 1], exact: true }).fetch()
+        render()
+        assert.deepEqual(cycle, { start: '2027-02-01', end: '2027-02-28' })
+    } finally {
+        t.mock.timers.reset()
+        client.clear()
+        await server.close()
+    }
+})
+
 test('API hooks create server snapshots, save statuses, submit paid items, and refresh canonical finance records', async () => {
     const { createServer } = await import('vite')
     const React = await import('react')

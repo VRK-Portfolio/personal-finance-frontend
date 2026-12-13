@@ -6,6 +6,15 @@ export type FinanceKind = "income" | "expense" | "savings";
 export type BudgetGroup = typeof budgetGroups[number];
 export type FinanceDateRange = { start: string; end: string };
 
+export type FinanceBalance = FinanceDateRange & {
+    openingBalance: number;
+    income: number;
+    expenses: number;
+    savings: number;
+    netMovement: number;
+    closingBalance: number;
+};
+
 export const financeDateRangeSchema = z.object({
     start: z.iso.date(),
     end: z.iso.date(),

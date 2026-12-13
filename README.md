@@ -241,6 +241,25 @@ EMI remains in Needs; Financial Goals contributions remain Savings.
 
 Recurring APIs under `/workspace/:workspaceId/finance`:
 
+The dashboard and recurring-cycle view show **Opening & closing balance** from
+`GET /balance?start=YYYY-MM-DD&end=YYYY-MM-DD`. Opening carries all prior recorded
+income minus expenses and savings, including negative balances. Closing adds the
+selected period's net movement. Carry-forward is automatic across empty months
+and year boundaries, recalculates after historical changes, and never creates
+income records or changes budget targets. Combined balances require View access
+to Income, Expenses, and Savings. This is recorded cash flow, not a bank balance.
+
+Recurring cycles also show **Overall recurring amounts & unpaid history**, from
+`GET /recurring/history?cycleStart=YYYY-MM-DD`: this cycle's actual, overall actual
+and allotment through this cycle, plus earlier outstanding amounts. Each unpaid
+or partial earlier cycle stays separate; excess payments never offset another
+cycle's unpaid plan or increase a new allotment. **Review cycle** opens the
+original cycle, where **Update status** settles it and recalculates later history
+and balances. History includes paused/deleted templates with saved snapshots.
+Future cycles are excluded. Both new summaries refresh after saves and every
+30 seconds, show explicit loading/error states with Retry, and use API data only.
+Deploy both apps together; carry-forward itself requires no new SQL migration.
+
 | Method | Path | Payload / query |
 | --- | --- | --- |
 | GET | `/recurring/allotments` | Optional `cycleStart` query; otherwise all cycles |

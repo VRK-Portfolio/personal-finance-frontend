@@ -3,7 +3,7 @@ import type { ApiResponse } from '../@types/response.type'
 import type { WorkspaceType } from '../@types/workspace.type'
 import { apiData } from '../libs/api'
 import api from '../libs/axios-interceptor'
-import type { RecurringAllotments, RecurringCycleAllotment, RecurringPaymentScope, RecurringPayments } from '../libs/recurring-payments'
+import type { RecurringAllotments, RecurringCycleAllotment, RecurringHistoryItem, RecurringPaymentScope, RecurringPayments } from '../libs/recurring-payments'
 import { canWorkspace } from '../libs/workspace-access'
 import { financeEntriesKey } from './finance-preview.hook'
 
@@ -34,8 +34,23 @@ function useRefreshRecurring() {
         await Promise.all([
             queryClient.invalidateQueries({ queryKey: financeEntriesKey(scope.workspaceId) }),
             queryClient.invalidateQueries({ queryKey: ['recurring-finance', scope.workspaceId] }),
+            queryClient.invalidateQueries({ queryKey: ['recurring-history', scope.workspaceId] }),
+            queryClient.invalidateQueries({ queryKey: ['finance-balance', scope.workspaceId] }),
         ])
     }
+}
+
+export function useRecurringHistory(scope: RecurringPaymentScope | null) {
+    const query = useQuery({
+        queryKey: ['recurring-history', scope?.workspaceId, scope?.accountId, scope?.cycleStart],
+        queryFn: async () => {
+            const { workspaceId, cycleStart } = requireScope(scope)
+            return apiData((await api.get<Awaited<ApiResponse<RecurringHistoryItem[]>>>(`/workspace/${workspaceId}/finance/recurring/history`, { params: { cycleStart } })).data)
+        },
+        enabled: scope !== null,
+        refetchInterval: 30000,
+    })
+    return { history: scope && !query.error ? query.data : undefined, isLoading: scope !== null && query.isLoading, error: scope ? query.error : null, refetch: query.refetch }
 }
 
 export function useRecurringPayments(scope: RecurringPaymentScope | null) {

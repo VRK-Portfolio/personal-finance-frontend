@@ -6,10 +6,10 @@ import { budgetGroupLabels, budgetGroups } from "../../../@types/budget-group.ty
 import type { WorkspaceType } from "../../../@types/workspace.type";
 import { FinanceEntryForm } from "../../../components/finance-entry-form/finance-entry-form";
 import { RecurringAllotments } from "../../../components/recurring-allotments/recurring-allotments";
-import { useRecurringPreview } from "../../../hooks/finance-preview.hook";
+import { useCurrentWorkspaceCycle, useRecurringPreview } from "../../../hooks/finance-preview.hook";
 import { useGetSelectedWorkspace, useWorkspace } from "../../../hooks/workspace.hook";
-import { financeKindLabels, getFinanceGroups, getWorkspaceCycle, localDate } from "../../../libs/finance-preview";
-import type { FinanceEntryValues, FinanceKind, RecurringTemplate, RecurringTemplateDefaults } from "../../../libs/finance-preview";
+import { financeKindLabels, getFinanceGroups, localDate } from "../../../libs/finance-preview";
+import type { FinanceDateRange, FinanceEntryValues, FinanceKind, RecurringTemplate, RecurringTemplateDefaults } from "../../../libs/finance-preview";
 import { recurringPaymentLabels } from "../../../libs/recurring-payments";
 import { getBudgetRule } from "../workspace/budget-rule";
 import { extractApiErrorMessage } from "../../../libs/api";
@@ -38,7 +38,9 @@ function WorkspaceRecurring({ workspace }: { workspace: WorkspaceType }) {
     const [templateToDelete, setTemplateToDelete] = useState<RecurringTemplate | null>(null);
     const [kind, setKind] = useState<FinanceKind>("expense");
     const [search, setSearch] = useState("");
-    const [cycle, setCycle] = useState(() => getWorkspaceCycle(workspace.cycleStartDate ?? 1));
+    const currentCycle = useCurrentWorkspaceCycle(workspace.cycleStartDate ?? 1);
+    const [selectedCycle, setSelectedCycle] = useState<FinanceDateRange | null>(null);
+    const cycle = selectedCycle ?? currentCycle;
     const rule = getBudgetRule(workspace);
     const groups = budgetGroups.filter((group) => rule?.data[group] !== undefined);
     const entryGroups = getFinanceGroups(kind, groups);
@@ -105,7 +107,7 @@ function WorkspaceRecurring({ workspace }: { workspace: WorkspaceType }) {
                 <p className="mt-2 text-xs leading-relaxed">Each active template is allotted once per cycle. Defaults apply to every newly created cycle, not existing allotments. Allotments keep a snapshot of their original amount; later template edits, pausing, or deletion do not change them. Saved statuses and applied amounts are shared with authorized workspace members.</p>
             </details>
             <section className="app-panel" aria-label="Recurring allotments and actuals">
-                <RecurringAllotments workspace={workspace} templates={recurring.templates} cycle={cycle} onCycleChange={setCycle} />
+                <RecurringAllotments workspace={workspace} templates={recurring.templates} cycle={cycle} onCycleChange={next => setSelectedCycle(next.start === currentCycle.start ? null : next)} />
             </section>
             <section className="app-panel" aria-label="Monthly templates">
                 <div className="app-panel-header">

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { budgetGroupLabels, budgetGroups } from "../../../@types/budget-group.type";
 import type { WorkspaceType } from "../../../@types/workspace.type";
-import { useFinanceEntries, useFinanceMutations, useRecurringPreview } from "../../../hooks/finance-preview.hook";
+import { useCurrentWorkspaceCycle, useFinanceEntries, useFinanceMutations, useRecurringPreview } from "../../../hooks/finance-preview.hook";
 import { useGetSelectedWorkspace, useWorkspace } from "../../../hooks/workspace.hook";
 import { budgetAmount, displayFinanceDate, financeKindLabels, financeModulePath, getFinanceGroups, getWorkspaceCycle, localDate, sumEntryAmounts } from "../../../libs/finance-preview";
 import type { FinanceDateRange, FinanceEntryValues, FinanceKind } from "../../../libs/finance-preview";
@@ -21,6 +21,7 @@ import { canWorkspace } from "../../../libs/workspace-access";
 import { FinanceEntryForm } from "../../finance-entry-form/finance-entry-form";
 import "./dashboard-finance.css";
 import { AppPageSkeleton } from "../app-loading/app-loading";
+import { FinanceCarryForward } from "../../finance-carry-forward/finance-carry-forward";
 
 export function DashboardFinance() {
     const { workspaceData, workspaceError, workspaceIsLoading } = useWorkspace();
@@ -43,9 +44,10 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
     const [recurringDate, setRecurringDate] = useState<string | null>(null);
     const [isRecurringOpen, setIsRecurringOpen] = useState(false);
     const [entryKind, setEntryKind] = useState<FinanceKind | null>(null);
-    const dates = selectedDates ?? getWorkspaceCycle(workspace.cycleStartDate ?? 1);
+    const currentCycle = useCurrentWorkspaceCycle(workspace.cycleStartDate ?? 1);
+    const dates = selectedDates ?? currentCycle;
     const today = localDate(new Date());
-    const cycle = getWorkspaceCycle(workspace.cycleStartDate ?? 1, 0, recurringDate ? new Date(`${recurringDate}T12:00:00`) : new Date());
+    const cycle = recurringDate ? getWorkspaceCycle(workspace.cycleStartDate ?? 1, 0, new Date(`${recurringDate}T12:00:00`)) : currentCycle;
     const recurringScope = canViewRecurring && profile?.id ? { accountId: profile.id, workspaceId: workspace.id, cycleStart: cycle.start } : null;
     const { allotments, applyPaidAllotments, isApplying } = useRecurringAllotments(recurringScope);
     const { payments, isSaving: paymentsSaving } = useRecurringPayments(recurringScope);
@@ -165,6 +167,7 @@ function WorkspaceDashboard({ workspace }: { workspace: WorkspaceType }) {
                 <RecordDateFilter value={dates} cycleStartDay={workspace.cycleStartDate ?? 1} onChange={setSelectedDates} />
                 <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">Filters overview records, not monthly targets or the yearly chart.</p>
             </div>
+            <FinanceCarryForward workspace={workspace} dates={dates} />
             {canViewAllFinance && <section aria-label="Cash flow overview" className="dashboard-hero">
                 <div className="grid gap-4 sm:gap-7 lg:grid-cols-[1.1fr_1fr] lg:gap-10">
                     <div className="min-w-0">

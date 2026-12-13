@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { budgetGroupLabels, budgetGroups } from '../../@types/budget-group.type'
 import type { WorkspaceType } from '../../@types/workspace.type'
 import { useProfile } from '../../hooks/profile.hook'
-import { useRecurringAllotments, useRecurringPayments } from '../../hooks/recurring-payments.hook'
+import { useRecurringAllotments, useRecurringHistory, useRecurringPayments } from '../../hooks/recurring-payments.hook'
 import { extractApiErrorMessage } from '../../libs/api'
-import { displayFinanceDate, financeKindLabels, getFinanceGroups } from '../../libs/finance-preview'
+import { displayFinanceDate, financeKindLabels, getFinanceGroups, getWorkspaceCycle } from '../../libs/finance-preview'
 import type { FinanceDateRange, RecurringTemplate } from '../../libs/finance-preview'
 import { getAppliedRecurringAmount, getPendingAllotments, getRecurringPaymentSummary, recurringPaymentLabels } from '../../libs/recurring-payments'
 import { canWorkspace } from '../../libs/workspace-access'
@@ -14,6 +14,7 @@ import { getBudgetRule } from '../../pages/app/workspace/budget-rule'
 import { RecurringPaymentForm } from '../recurring-payment-form/recurring-payment-form'
 import { WorkspaceCycle } from '../workspace-cycle/workspace-cycle'
 import { RecurringAllotmentsSkeleton } from '../app/app-loading/app-loading'
+import { FinanceCarryForward } from '../finance-carry-forward/finance-carry-forward'
 
 type RecurringAllotmentsProps = {
     workspace: WorkspaceType
@@ -29,6 +30,7 @@ export function RecurringAllotments({ workspace, templates, cycle, onCycleChange
     const scope = profile?.id ? { accountId: profile.id, workspaceId: workspace.id, cycleStart: cycle.start } : null
     const { allotments, createAllotments, isLoading: allotmentsLoading, isSaving: allotmentsSaving, error: allotmentsError, refetch: refetchAllotments } = useRecurringAllotments(scope)
     const { payments, savePayment, isLoading: paymentsLoading, isSaving: paymentsSaving, error: paymentsError, saveError, refetch: refetchPayments } = useRecurringPayments(scope)
+    const { history, isLoading: historyLoading, error: historyError, refetch: refetchHistory } = useRecurringHistory(scope)
     const [isCreateOpen, setIsCreateOpen] = useState(false)
     const [actualId, setActualId] = useState<string | null>(null)
     const pending = allotments ? getPendingAllotments(templates, allotments) : []
@@ -44,6 +46,7 @@ export function RecurringAllotments({ workspace, templates, cycle, onCycleChange
 
     return (
         <div className="flex min-w-0 flex-col gap-4">
+            <FinanceCarryForward workspace={workspace} dates={cycle} />
             <div className="app-toolbar">
                 <WorkspaceCycle cycle={cycle} startDay={workspace.cycleStartDate ?? 1} onChange={next => {
                     setActualId(null)
@@ -97,6 +100,40 @@ export function RecurringAllotments({ workspace, templates, cycle, onCycleChange
                     })}
                 </ul>}
             </>}
+            <section aria-label="Recurring spending history" className="app-panel">
+                <h2 className="app-panel-title">Overall recurring amounts &amp; unpaid history</h2>
+                <p className="app-panel-description">Totals through this cycle. Earlier outstanding amounts stay in their original cycles and are never added to new allotments or counted as spending.</p>
+                {historyLoading && <p role="status" className="app-notice">Loading recurring history...</p>}
+                {historyError && <div className="mt-3">
+                    <p role="alert" className="text-sm text-danger">Recurring history unavailable: {extractApiErrorMessage(historyError)}</p>
+                    <Button variant="secondary" size="sm" className="mt-2" onPress={() => void refetchHistory()}>Retry history</Button>
+                </div>}
+                {history?.length === 0 && <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">No recurring history through this cycle.</p>}
+                {history && history.length > 0 && <ul aria-label="Recurring history amounts" className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] items-start gap-3">
+                    {history.map(item => <li key={item.id} className="min-w-0 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+                        <h3 className="break-words text-sm font-semibold">{item.name}</h3>
+                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{financeKindLabels[item.kind]}</p>
+                        <dl className="mt-3 space-y-2 text-sm">
+                            <div className="flex flex-wrap justify-between gap-2"><dt>This cycle's actual</dt><dd className="font-semibold tabular-nums">{money(item.currentActual)}</dd></div>
+                            <div className="flex flex-wrap justify-between gap-2"><dt>Overall actual {item.kind === 'income' ? 'received' : 'paid'}</dt><dd className="font-semibold tabular-nums">{money(item.totalActual)}</dd></div>
+                            <div className="flex flex-wrap justify-between gap-2"><dt>Overall allotted</dt><dd className="tabular-nums">{money(item.totalAllotted)}</dd></div>
+                            <div className="flex flex-wrap justify-between gap-2"><dt>Earlier outstanding</dt><dd className="font-semibold tabular-nums">{money(item.priorOutstanding)}</dd></div>
+                        </dl>
+                        {item.outstandingCycles.length > 0 && <details className="mt-3">
+                            <summary className="cursor-pointer text-xs font-semibold">Review earlier unpaid / partial cycles</summary>
+                            <ul className="mt-2 space-y-3">{item.outstandingCycles.map(previous => <li key={previous.cycleStart} className="text-xs">
+                                <p><time dateTime={previous.cycleStart}>{displayFinanceDate(previous.cycleStart)}</time> &middot; {recurringPaymentLabels(previous.kind)[getRecurringPaymentSummary(previous.allottedAmount, previous.actualAmount).status]} &middot; {money(previous.remaining)} outstanding</p>
+                                <Button variant="secondary" size="sm" className="mt-1" isDisabled={isBusy} aria-label={`Review ${item.name} cycle ${previous.cycleStart}`} onPress={() => {
+                                    setActualId(null)
+                                    setIsCreateOpen(false)
+                                    onCycleChange(getWorkspaceCycle(Number(previous.cycleStart.slice(8, 10)), 0, new Date(`${previous.cycleStart}T12:00:00`)))
+                                }}>Review cycle</Button>
+                            </li>)}</ul>
+                            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Use Update status in the original cycle to settle its amount. This changes that cycle's records and recalculates later balances.</p>
+                        </details>}
+                    </li>)}
+                </ul>}
+            </section>
             <Modal isOpen={isCreateOpen && canCreate} onOpenChange={setIsCreateOpen}>
                 <Modal.Backdrop><Modal.Container size="sm"><Modal.Dialog role="alertdialog">
                     <Modal.Header><Modal.Heading>Create cycle allotments?</Modal.Heading></Modal.Header>

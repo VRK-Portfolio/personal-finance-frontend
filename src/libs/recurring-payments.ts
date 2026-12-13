@@ -28,6 +28,17 @@ export type RecurringAllotment = z.infer<typeof recurringAllotmentSchema>
 export type RecurringAllotments = z.infer<typeof storedAllotmentsSchema>
 export type RecurringCycleAllotment = RecurringAllotment & { cycleStart: string; actualAmount: number }
 
+export type RecurringHistoryItem = {
+    id: string
+    name: string
+    kind: FinanceKind
+    currentActual: number
+    totalActual: number
+    totalAllotted: number
+    priorOutstanding: number
+    outstandingCycles: (RecurringCycleAllotment & { remaining: number })[]
+}
+
 export function recurringPaymentStorageKey({ accountId, workspaceId, cycleStart }: RecurringPaymentScope) {
     return `ledger:recurring-payments:v1:${JSON.stringify([accountId, workspaceId, cycleStart])}`
 }
