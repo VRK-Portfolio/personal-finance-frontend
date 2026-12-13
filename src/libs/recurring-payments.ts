@@ -149,20 +149,24 @@ export function getRecurringPaymentSummary(totalAmount: number, paidAmount: numb
     return { status, remaining: Math.max(0, totalCents - paidCents) / 100, excess: Math.max(0, paidCents - totalCents) / 100 }
 }
 
-export function recurringPaymentFormSchema(totalAmount: number) {
+export function recurringPaymentFormSchema(totalAmount: number, allowExcess = false) {
     return z.object({
         status: z.enum(['unpaid', 'partial', 'paid']),
         amountPaid: z.string(),
     }).superRefine(({ status, amountPaid }, ctx) => {
-        if (status !== 'partial') return
+        if (status === 'unpaid' || (status === 'paid' && !allowExcess)) return
         if (!/^\d+(?:\.\d{1,2})?$/.test(amountPaid) || !supportedAmount.safeParse(Number(amountPaid)).success) {
             ctx.addIssue({ code: 'custom', path: ['amountPaid'], message: 'Enter a valid amount with up to 2 decimal places.' })
             return
         }
         const paidCents = Math.round(Number(amountPaid) * 100)
         const totalCents = Math.round(totalAmount * 100)
-        if (paidCents <= 0 || paidCents >= totalCents) {
+        if (allowExcess) {
+            if (paidCents <= 0 || (status === 'paid' && paidCents < totalCents)) {
+                ctx.addIssue({ code: 'custom', path: ['amountPaid'], message: status === 'paid' ? 'A paid amount must be at least the allotted amount. Choose Partial for a smaller amount.' : 'Enter an actual amount greater than zero.' })
+            }
+        } else if (paidCents <= 0 || paidCents >= totalCents) {
             ctx.addIssue({ code: 'custom', path: ['amountPaid'], message: 'A partial payment must be greater than zero and less than the cycle amount. Choose Paid for the full amount.' })
         }
-    }).transform(({ status, amountPaid }) => status === 'unpaid' ? 0 : status === 'paid' ? totalAmount : Number(amountPaid))
+    }).transform(({ status, amountPaid }) => status === 'unpaid' ? 0 : status === 'paid' && !allowExcess ? totalAmount : Number(amountPaid))
 }

@@ -219,7 +219,12 @@ positive, below that maximum, and use at most two decimal places. Old templates
 default to Yet to pay until explicitly configured.
 For a 2,000 allotment, recording 500 actual leaves 1,500 remaining. Statuses are
 Yet to pay, Partially paid, and Paid; income uses receipt labels. Partial actuals
-support two decimal places and must be between zero and the allotted amount.
+support two decimal places. Cycle status updates also accept actuals above the
+allotted amount and retain the full amount in records and totals. The status-form
+preview shows the calculated current status, remaining balance, and any excess;
+actuals at or above the allotment are Paid (Received for income). Paid actuals
+remain editable without resetting excess amounts to the allotment. Template
+partial defaults must still be below the allotted amount.
 Balances use cents. Previous browser-only storage is left untouched but is
 neither read as a fallback nor automatically uploaded or merged into shared
 workspace data. Existing browser-only values are not automatically imported.

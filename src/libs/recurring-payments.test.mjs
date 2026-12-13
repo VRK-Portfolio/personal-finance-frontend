@@ -24,6 +24,24 @@ test('partial payments validate the amount and retain currency precision', () =>
     }
 })
 
+test('cycle actuals accept and retain excess amounts without relaxing template defaults', () => {
+    const schema = recurringPaymentFormSchema(2000, true)
+    for (const status of ['partial', 'paid']) {
+        for (const amountPaid of ['2000', '2500.55']) {
+            const actual = schema.parse({ status, amountPaid })
+            assert.equal(actual, Number(amountPaid))
+            assert.equal(getRecurringPaymentSummary(2000, actual).status, 'paid')
+        }
+        for (const amountPaid of ['', '-1', '0', '1.001', 'NaN', 'Infinity', '1e3']) {
+            assert.equal(schema.safeParse({ status, amountPaid }).success, false, amountPaid)
+        }
+    }
+    assert.equal(schema.parse({ status: 'partial', amountPaid: '500.55' }), 500.55)
+    assert.equal(schema.safeParse({ status: 'paid', amountPaid: '500.55' }).success, false)
+    assert.equal(schema.parse({ status: 'unpaid', amountPaid: '2500.55' }), 0)
+    assert.equal(recurringPaymentFormSchema(2000).safeParse({ status: 'partial', amountPaid: '2500.55' }).success, false)
+})
+
 test('local payments survive rereading and are isolated by account, workspace, and cycle', () => {
     const storage = memoryStorage()
     const scope = { accountId: 'account-1', workspaceId: 'workspace-1', cycleStart: '2026-12-01' }
@@ -284,12 +302,12 @@ test('API hooks create server snapshots, save statuses, submit paid items, and r
                 row.actualAmount = body.actualAmount
                 data = [row]
             } else if (config.url === `${url}/apply` && config.method === 'post') {
-                const count = row.actualAmount === row.allottedAmount && row.appliedAmount !== row.actualAmount ? 1 : 0
+                const count = row.actualAmount >= row.allottedAmount && row.appliedAmount !== row.actualAmount ? 1 : 0
                 if (count) row.appliedAmount = row.actualAmount
                 data = { allotments: [row], count }
             } else if (config.url.endsWith('/finance/entries') && config.method === 'get') {
                 data = row.actualAmount > 0
-                    ? [{ id: 'server-record', name: row.name, kind: row.kind, amount: row.actualAmount, date: row.cycleStart, budgetGroup: row.budgetGroup, notes: '', isRecurringAllotment: true, recurringStatus: row.actualAmount === row.allottedAmount ? 'paid' : 'partial', recurringAllottedAmount: row.allottedAmount }] : []
+                    ? [{ id: 'server-record', name: row.name, kind: row.kind, amount: row.actualAmount, date: row.cycleStart, budgetGroup: row.budgetGroup, notes: '', isRecurringAllotment: true, recurringStatus: row.actualAmount >= row.allottedAmount ? 'paid' : 'partial', recurringAllottedAmount: row.allottedAmount }] : []
             } else if (config.url === '/workspace/get-all-workspace-by-id') data = [workspace]
             else throw new Error(`Unexpected request: ${config.method} ${config.url}`)
             return { config, status: 200, statusText: 'OK', headers: {}, data: { success: true, data: structuredClone(data) } }
@@ -335,10 +353,18 @@ test('API hooks create server snapshots, save statuses, submit paid items, and r
         await client.getQueryCache().getAll().find(query => query.queryKey[0] === 'finance-entries').fetch()
         render()
         assert.deepEqual(records.entries.map(entry => [entry.id, entry.amount, entry.isRecurringAllotment]), [['server-record', 2000, true]])
+        const excess = recurringPaymentFormSchema(2000, true).parse({ status: 'partial', amountPaid: '2500.55' })
+        await payments.savePayment({ templateId: row.id, amount: excess })
+        await client.getQueryCache().getAll().find(query => query.queryKey[0] === 'finance-entries').fetch()
+        render()
+        assert.equal(payments.payments[row.id], 2500.55)
+        assert.equal(allotments.allotments[row.id].allottedAmount, 2000)
+        assert.deepEqual(records.entries.map(entry => [entry.amount, entry.recurringStatus]), [[2500.55, 'paid']])
+        assert.deepEqual(calls.find(call => call.method === 'patch' && call.body.actualAmount === excess).body, { cycleStart: scope.cycleStart, actualAmount: 2500.55 })
         failSave = true
         await assert.rejects(payments.savePayment({ templateId: row.id, amount: 0 }), /Synthetic API failure/)
         render()
-        assert.equal(payments.payments[row.id], 2000)
+        assert.equal(payments.payments[row.id], 2500.55)
         await templates.saveTemplate({ ...templateInput, id: row.id, defaultPaymentStatus: 'paid', defaultPartialAmount: 0 })
         assert.deepEqual(calls.find(call => call.url === `${templateUrl}/${row.id}`).body, { ...templateInput, defaultPaymentStatus: 'paid', defaultPartialAmount: 0 })
         assert.deepEqual(calls.find(call => call.url === url && call.method === 'post').body, { cycleStart: scope.cycleStart })
@@ -348,6 +374,42 @@ test('API hooks create server snapshots, save statuses, submit paid items, and r
     } finally {
         if (api) api.defaults.adapter = originalAdapter
         client.clear()
+        await server.close()
+    }
+})
+
+test('cycle status previews show current status and keep excess actuals editable with saving enabled', async () => {
+    const { createServer } = await import('vite')
+    const React = await import('react')
+    const { renderToStaticMarkup } = await import('react-dom/server')
+    const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
+    try {
+        const { RecurringPaymentForm } = await server.ssrLoadModule('/src/components/recurring-payment-form/recurring-payment-form.tsx')
+        const money = amount => new Intl.NumberFormat(undefined, { style: 'currency', currency: 'INR' }).format(amount)
+        for (const kind of ['income', 'expense', 'savings']) {
+            for (const paidAmount of [0, 500.55, 2000, 2500.55]) {
+                const markup = renderToStaticMarkup(React.createElement(RecurringPaymentForm, {
+                    template: { ...recharge, kind }, paidAmount, currency: 'INR', isSaving: false, error: null,
+                    onSave: async () => {}, onCancel: () => {},
+                }))
+                const preview = markup.match(/<p role="status"[\s\S]*?<\/p>/)?.[0]
+                const status = getRecurringPaymentSummary(2000, paidAmount).status
+                const labels = kind === 'income'
+                    ? { unpaid: 'Yet to receive', partial: 'Partially received', paid: 'Received' }
+                    : { unpaid: 'Yet to pay', partial: 'Partially paid', paid: 'Paid' }
+                assert.ok(preview?.includes(`Current status: <strong>${labels[status]}</strong>`))
+                assert.ok(preview.includes(money(paidAmount)))
+                const saveButton = markup.match(/<button[^>]*type="submit"[\s\S]*?<\/button>/)?.[0]
+                assert.ok(saveButton?.includes('Save status'))
+                assert.doesNotMatch(saveButton, /disabled|aria-disabled="true"/)
+                if (paidAmount > 0) assert.ok(markup.includes(`value="${paidAmount}"`))
+                if (paidAmount > 2000) {
+                    assert.ok(preview.includes(money(500.55)))
+                    assert.ok(preview.includes('the full amount will be recorded'))
+                }
+            }
+        }
+    } finally {
         await server.close()
     }
 })
