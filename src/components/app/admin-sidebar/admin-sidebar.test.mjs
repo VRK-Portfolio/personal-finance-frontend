@@ -38,7 +38,7 @@ test('sidebar supports accessible expanded and compact navigation without exposi
                         assert.ok(income.includes('<span>Income</span>'))
                         assert.match(markup, /My Finance/)
                     }
-                    for (const route of ['dashboard', 'income', 'workspaces']) {
+                    for (const route of ['dashboard', 'income', 'workspaces', 'salary']) {
                         assert.ok(markup.includes(`href="/app/${route}"`))
                     }
                     for (const route of ['expenses', 'savings', 'recurring', 'members']) {

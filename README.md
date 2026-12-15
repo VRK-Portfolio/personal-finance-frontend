@@ -88,6 +88,67 @@ Icons were generated from `public/5-icon-light.svg` using
 
 ## Routes
 
+- `/app/salary`: Authenticated India FY 2026–27 in-hand salary calculator,
+  available from desktop navigation, mobile More, and the account menu without
+  requiring a workspace. Enter annual cash gross salary excluding employer
+  contributions and AIP from the statement's **Total Salary & Allowances**.
+  **Total Target Cash (incl. AIP)** is salary plus the annual AIP target, not
+  the salary input. Percentage AIP uses the salary input and assumes the
+  statement's **Total Base Pay** equals Salary & Allowances; when they differ,
+  enter the annual AIP amount calculated from Total Base Pay instead.
+  Compensation-statement Total Base Pay is not necessarily PF basic + DA.
+  Estimates assume full-year eligibility and 100% target achievement; effective
+  dates do not trigger proration. Personal compensation values are never
+  embedded in source-code defaults.
+  Select the old or new tax
+  regime. Variable pay accepts an annual amount or a percentage of gross,
+  added on top; switching modes converts the current valid value (percentage
+  rounded to two decimals). PF defaults to 12% of the entered monthly basic
+  salary + DA, rounded to whole rupees; no basic-to-gross ratio is assumed.
+  Choose full wages, a ₹15,000 capped wage basis, actual payslip PF, or no EPF
+  membership. Karnataka professional tax defaults to ₹2,500/year for fixed
+  monthly gross of at least ₹25,000 (₹200 for eleven months, ₹300 in February),
+  and zero below the threshold or from age 60. Override for other exemptions,
+  partial-year employment, or bonus-only threshold crossings. Insurance, ESPP
+  and unverified tax-saving investments default to zero, not legal maxima.
+  See [EPF contribution guidance](https://pib.gov.in/PressReleasePage.aspx?PRID=1942083)
+  and [Karnataka professional-tax portal](https://ptax.karnataka.gov.in/).
+  Expand optional ESPP, employee PF, professional tax, insurance and
+  payroll deductions. Old-regime inputs accept approved HRA, other 80C
+  investments (PF is included automatically, combined cap ₹1.5 lakh), and other
+  approved deductions with their individual legal limits already applied.
+  Insurance is not automatically a tax deduction. ESPP uses gross excluding
+  bonus and never reduces taxable salary. Tax calculations include standard
+  deductions, resident rebates, marginal relief, surcharge and 4% cess.
+  Annual incentive plans support one annual payout or four equal quarterly
+  payouts within the same tax year. The input always represents the full annual
+  incentive, not one quarter's amount. Net incentive subtracts incremental tax:
+  annual tax with incentive minus tax on fixed salary alone, using the same
+  deductions, rebates, marginal relief, surcharge and cess. Frequency changes
+  payout size, not annual tax. Extra PF/ESPP is not applied to the incentive.
+  Regular monthly take-home now spreads only fixed-salary tax over 12 months;
+  incentive tax is allocated to incentive payouts to avoid double-counting.
+  Annual in-hand and the monthly average still include the incentive and all
+  annual tax. Rounding may adjust the last quarterly payout. Actual employer
+  TDS timing may differ. Negative net incentive impacts are shown, not clamped.
+  This salary-only resident estimate excludes stock perquisites, capital gains,
+  other income and employer NPS deductions.
+  Estimates now come from authenticated `POST /salary/calculate` requests,
+  debounced by 300ms. The backend is the only tax-calculation implementation;
+  the frontend validates inputs and API response shapes, with no local fallback.
+  `GET /salary/preferences` loads the signed-in user's settings before editing.
+  **Save settings** sends `PUT /salary/preferences` and persists them privately,
+  outside workspaces. Nothing is auto-saved. **Reset** clears only the current
+  form; it does not delete saved settings. Loading, calculation and save errors
+  are explicit, and stale estimates are hidden when inputs change. These APIs
+  send `Cache-Control: no-store` and remain excluded from PWA response caching.
+  Apply `src/database/salary-preferences.sql` in the personal-audit backend
+  before using persistence on an existing production database. Actual payslip
+  history is not saved; estimates do not replace the employer's payslip/TDS.
+  Rules: [Income Tax Department, tax year 2026–27](https://wm.incometaxindia.gov.in/w/%E2%80%8Btax-rates-2).
+  Run calculation tests with
+  `node --experimental-strip-types --test src/libs/salary-calculator.test.mjs`.
+
 - `/`: Responsive Ledger landing page with a product overview, budgeting,
   finance-record, recurring-contribution, and shared-workspace features, plus
   setup steps and login/sign-up links. The workspace illustration is conceptual,

@@ -1,4 +1,4 @@
-import { FolderUsers, LayoutDashboard, PiggyBank, Repeat2, SquareArrowLeftEnter, SquareArrowRightEnter, Users } from "lucide-react";
+import { Calculator, FolderUsers, LayoutDashboard, PiggyBank, Repeat2, SquareArrowLeftEnter, SquareArrowRightEnter, Users } from "lucide-react";
 
 export const adminSidebarLinks = [
     {
@@ -25,6 +25,11 @@ export const adminSidebarLinks = [
         to: "/app/recurring",
         label: "Recurring",
         icon: Repeat2
+    },
+    {
+        to: "/app/salary",
+        label: "In-hand salary",
+        icon: Calculator
     },
     {
         to: "/app/workspaces",

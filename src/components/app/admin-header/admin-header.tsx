@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router"
 import './admin-header.css'
 import { Avatar, Button, Dropdown, toast } from "@heroui/react"
 import { useLogout } from "../../../hooks/login.hook"
-import { CircleExclamationPoint, LogOut, Moon, UserCog, Sun, ChevronDown, Building2 } from "lucide-react"
+import { Calculator, CircleExclamationPoint, LogOut, Moon, UserCog, Sun, ChevronDown, Building2 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useProfile } from "../../../hooks/profile.hook"
 import { useGetSelectedWorkspace, useWorkspace } from "../../../hooks/workspace.hook"
@@ -120,6 +120,9 @@ export const AdminHeader = () => {
                                     </Dropdown.Trigger>
                                     <Dropdown.Popover>
                                         <Dropdown.Menu aria-label="Account">
+                                            <Dropdown.Item textValue="In-hand salary" onAction={() => navigate("/app/salary")}>
+                                                <Calculator size={16} />In-hand salary
+                                            </Dropdown.Item>
                                             <Dropdown.Item textValue="Profile" onAction={() => navigate("/app/profile")}>
                                                 <UserCog size={16} />Profile
                                             </Dropdown.Item>

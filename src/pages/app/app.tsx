@@ -15,7 +15,7 @@ export function ProtectedLayout() {
   const contentClassName = `pg-app-content${isSidebarCollapsed ? ' pg-app-content--sidebar-collapsed' : ''}`;
   const { pathname } = useLocation();
   const { workspaceData, workspaceIsLoading, workspaceError } = useWorkspace();
-  if (pathname === '/app/profile') {
+  if (pathname === '/app/profile' || pathname === '/app/salary') {
     return (
       <div className="pg-app">
         <AdminHeader />

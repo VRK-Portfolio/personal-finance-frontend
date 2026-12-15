@@ -33,6 +33,10 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, loader: () => redirect('/app/dashboard') },
       {
+          path: 'salary',
+          lazy: () => import('./pages/app/salary/Salary').then(mod => ({ Component: mod.Salary }))
+      },
+      {
           path: 'profile',
           lazy: () => import('./pages/app/profile/Profile').then(mod => ({ Component: mod.Profile }))
       },
