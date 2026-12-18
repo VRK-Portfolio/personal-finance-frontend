@@ -1,0 +1,289 @@
+@reference "../../../index.css";
+
+@layer components {
+    .salary-page {
+        @apply mx-auto w-full max-w-6xl;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .salary-layout {
+        @apply grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)];
+    }
+
+    .salary-inputs,
+    .salary-results,
+    .salary-input-section,
+    .salary-disclosure-content {
+        @apply flex min-w-0 flex-col gap-5;
+    }
+
+    .salary-input-section + .salary-input-section {
+        @apply border-t border-gray-100 pt-5 dark:border-gray-800;
+    }
+
+    .salary-results {
+        @apply contents lg:flex;
+    }
+
+    .salary-monthly-card {
+        @apply -order-1 lg:order-none;
+    }
+
+    .salary-section-heading {
+        @apply flex items-center gap-3;
+
+        > span {
+            @apply flex size-7 shrink-0 items-center justify-center rounded-full bg-blue-50 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300;
+        }
+
+        h2 {
+            @apply text-base font-semibold tracking-tight;
+        }
+    }
+
+    .salary-field-grid {
+        @apply grid min-w-0 gap-4 sm:grid-cols-2;
+    }
+
+    .salary-tax-choice {
+        @apply min-w-0;
+
+        legend {
+            @apply mb-3 text-sm font-medium;
+        }
+
+        > div {
+            @apply grid gap-2 sm:grid-cols-2;
+        }
+
+        label {
+            @apply flex min-w-0 cursor-pointer items-start gap-2.5 rounded-xl border border-gray-200 p-3 hover:border-blue-400 dark:border-gray-700 dark:hover:border-blue-500;
+        }
+
+        label:has(input:checked) {
+            @apply border-blue-500 bg-blue-50/60 dark:border-blue-500 dark:bg-blue-950/40;
+        }
+
+        input {
+            @apply mt-0.5 size-4 shrink-0 accent-blue-600;
+        }
+
+        strong,
+        small {
+            @apply block;
+        }
+
+        strong {
+            @apply text-sm font-medium;
+        }
+
+        small {
+            @apply mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400;
+        }
+    }
+
+    .salary-optional-heading {
+        @apply border-t border-gray-100 pt-5 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:border-gray-800 dark:text-gray-400;
+    }
+
+    .salary-disclosure {
+        @apply min-w-0;
+
+        > summary {
+            @apply flex cursor-pointer list-none items-center justify-between gap-3 rounded-md;
+        }
+
+        > summary::-webkit-details-marker {
+            display: none;
+        }
+
+        > summary > span {
+            @apply min-w-0;
+        }
+
+        > summary strong {
+            @apply block text-sm font-semibold;
+        }
+
+        > summary small {
+            @apply mt-1 block text-xs leading-relaxed text-gray-500 dark:text-gray-400;
+        }
+
+        > summary > svg {
+            @apply shrink-0 text-gray-500;
+        }
+
+        &[open] > summary > svg {
+            transform: rotate(180deg);
+        }
+
+        > summary:hover strong {
+            @apply text-blue-600 dark:text-blue-400;
+        }
+
+        > summary:focus-visible {
+            @apply outline-2 outline-offset-4 outline-blue-500;
+        }
+    }
+
+    .salary-disclosure--inline {
+        > summary {
+            @apply py-1;
+        }
+    }
+
+    .salary-disclosure-content {
+        @apply mt-5;
+    }
+
+    .salary-save {
+        @apply flex flex-col gap-3 border-t border-gray-100 pt-5 dark:border-gray-800;
+    }
+
+    .salary-result-header {
+        @apply flex flex-wrap items-center justify-between gap-3;
+
+        h2 {
+            @apply flex items-center gap-2 text-sm font-semibold;
+        }
+    }
+
+    .salary-badge {
+        @apply rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300;
+    }
+
+    .salary-take-home {
+        @apply py-7;
+
+        > p + p {
+            @apply mt-2 text-sm text-gray-500 dark:text-gray-400;
+        }
+    }
+
+    .salary-net {
+        @apply break-words text-4xl font-semibold leading-tight tracking-tight text-blue-700 sm:text-5xl dark:text-blue-300;
+
+        span {
+            @apply mt-1 block text-sm font-normal tracking-normal text-gray-500 dark:text-gray-400;
+        }
+    }
+
+    .salary-monthly-equation,
+    .salary-annual-stats {
+        @apply grid min-w-0 gap-3 rounded-xl bg-gray-50 p-4 dark:bg-gray-950/60;
+
+        span {
+            @apply block text-xs text-gray-500 dark:text-gray-400;
+        }
+
+        strong {
+            @apply mt-1 block break-words text-base font-semibold;
+        }
+    }
+
+    .salary-monthly-equation {
+        @apply grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center;
+    }
+
+    .salary-annual-stats {
+        @apply sm:grid-cols-2;
+    }
+
+    .salary-subheading {
+        @apply text-sm font-semibold;
+    }
+
+    .salary-monthly-card > .salary-subheading {
+        @apply mt-6;
+    }
+
+    .salary-amounts {
+        @apply min-w-0;
+
+        > div {
+            @apply flex items-baseline justify-between gap-4 border-b border-gray-100 py-3 text-sm last:border-0 dark:border-gray-800;
+        }
+
+        dt {
+            @apply min-w-0 text-gray-600 dark:text-gray-400;
+        }
+
+        dd {
+            @apply shrink-0 font-medium;
+        }
+    }
+
+    .salary-result-note {
+        @apply mt-4 border-t border-gray-100 pt-4 text-xs leading-relaxed text-gray-500 dark:border-gray-800 dark:text-gray-400;
+    }
+
+    .salary-result-state {
+        @apply flex min-h-64 flex-col items-start justify-center gap-3 py-6;
+
+        > div {
+            @apply w-full;
+        }
+    }
+
+    .salary-bonus {
+        @apply rounded-xl border border-gray-200 p-4 dark:border-gray-800;
+
+        h3 {
+            @apply text-sm font-semibold;
+        }
+
+        .salary-bonus-net {
+            @apply my-2 break-words text-2xl font-semibold;
+        }
+    }
+
+    .salary-slab-scroll {
+        @apply min-w-0 overflow-x-auto rounded-xl border border-gray-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 dark:border-gray-800;
+
+        table {
+            @apply w-full text-right text-xs;
+        }
+
+        caption {
+            @apply p-3 text-left text-xs leading-relaxed text-gray-500 dark:text-gray-400;
+        }
+
+        th,
+        td {
+            @apply p-3;
+        }
+
+        td {
+            @apply whitespace-nowrap;
+        }
+
+        th:first-child {
+            @apply text-left;
+        }
+
+        th span {
+            @apply mt-1 block font-normal text-gray-500 dark:text-gray-400;
+        }
+
+        thead {
+            @apply bg-gray-50 dark:bg-gray-950/60;
+        }
+
+        tbody tr,
+        tfoot {
+            @apply border-t border-gray-100 dark:border-gray-800;
+        }
+
+        tfoot {
+            @apply font-semibold;
+        }
+    }
+
+    .salary-assumptions {
+        @apply px-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400;
+
+        a {
+            @apply underline underline-offset-2 hover:text-blue-600 dark:hover:text-blue-400;
+        }
+    }
+}

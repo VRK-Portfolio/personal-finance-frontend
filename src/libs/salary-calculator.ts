@@ -8,6 +8,8 @@ export const salarySchema = z.object({
     bonus: amount,
     bonusMode: z.enum(["amount", "percentage"]),
     incentiveFrequency: z.enum(["annual", "quarterly"]),
+    monthlyTaxMode: z.enum(["estimated", "actual"]).default("estimated"),
+    monthlyTds: amount.default(0),
     esppPercent: amount.pipe(z.number().max(100, "ESPP cannot exceed 100%.")),
     basicMonthly: amount,
     pfMode: z.enum(["basic", "capped", "actual", "none"]),
@@ -44,7 +46,7 @@ export const salaryDefaults: SalaryFormValues = {
     gross: "", bonus: "0", bonusMode: "amount", incentiveFrequency: "annual", esppPercent: "0", basicMonthly: "0",
     pfMode: "basic", pfMonthly: "0", professionalTaxMode: "karnataka", professionalTax: "0",
     insuranceMonthly: "0", otherMonthly: "0", hraExemption: "0", other80C: "0",
-    otherExemptions: "0", regime: "new", age: "under60",
+    otherExemptions: "0", regime: "new", age: "under60", monthlyTaxMode: "estimated", monthlyTds: "0",
 };
 
 const money = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -54,6 +56,15 @@ function variablePay(values: Pick<SalaryValues, "gross" | "bonus" | "bonusMode">
 }
 
 const resultAmount = z.number().finite();
+export const salaryTaxSlabSchema = z.object({
+    lowerBound: resultAmount.nonnegative(),
+    upperBound: resultAmount.nonnegative().nullable(),
+    rate: resultAmount.min(0).max(100),
+    amount: resultAmount.nonnegative(),
+    tax: resultAmount.nonnegative(),
+    afterTax: resultAmount.nonnegative(),
+});
+
 export const salaryResultSchema = z.object({
     standardDeduction: resultAmount, deduction80C: resultAmount, exemptions: resultAmount,
     taxableIncome: resultAmount, baseTax: resultAmount, rebate: resultAmount, rebateRelief: resultAmount,
@@ -62,7 +73,8 @@ export const salaryResultSchema = z.object({
     fixedIncomeTax: resultAmount, incentiveIncomeTax: resultAmount, annualNetIncentive: resultAmount,
     incentiveGrossPerPayout: resultAmount, incentiveTaxPerPayout: resultAmount, incentiveNetPerPayout: resultAmount,
     espp: resultAmount, pf: resultAmount, insurance: resultAmount, other: resultAmount,
-    deductions: resultAmount, annualTakeHome: resultAmount, monthlyTakeHome: resultAmount, averageMonthlyTakeHome: resultAmount,
+    deductions: resultAmount, annualTakeHome: resultAmount, monthlyTds: resultAmount, monthlyTakeHome: resultAmount, averageMonthlyTakeHome: resultAmount,
+    slabs: z.array(salaryTaxSlabSchema).min(1),
 });
 
 export const salaryEstimateSchema = z.object({
@@ -91,5 +103,6 @@ export function salaryValuesToForm(values: SalaryValues): SalaryFormValues {
         professionalTax: String(values.professionalTax), insuranceMonthly: String(values.insuranceMonthly),
         otherMonthly: String(values.otherMonthly), hraExemption: String(values.hraExemption),
         other80C: String(values.other80C), otherExemptions: String(values.otherExemptions),
+        monthlyTds: String(values.monthlyTds),
     };
 }

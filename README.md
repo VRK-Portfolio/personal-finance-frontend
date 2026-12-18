@@ -113,13 +113,34 @@ Icons were generated from `public/5-icon-light.svg` using
   and unverified tax-saving investments default to zero, not legal maxima.
   See [EPF contribution guidance](https://pib.gov.in/PressReleasePage.aspx?PRID=1942083)
   and [Karnataka professional-tax portal](https://ptax.karnataka.gov.in/).
-  Expand optional ESPP, employee PF, professional tax, insurance and
-  payroll deductions. Old-regime inputs accept approved HRA, other 80C
+  The page prioritizes one monthly take-home figure beside two numbered input
+  sections: fixed salary/tax source, then employee PF and ESPP.
+  The monthly result comes first on small screens; detailed estimates follow
+  the form. Choose
+  **Estimate my tax** or **Use payslip TDS** using the labeled radio cards.
+  Expand professional tax and other payroll deductions, bonus/AIP, or tax
+  settings only when needed. Old-regime inputs accept approved HRA, other 80C
   investments (PF is included automatically, combined cap ₹1.5 lakh), and other
   approved deductions with their individual legal limits already applied.
   Insurance is not automatically a tax deduction. ESPP uses gross excluding
   bonus and never reduces taxable salary. Tax calculations include standard
   deductions, resident rebates, marginal relief, surcharge and 4% cess.
+  A server-provided slab table shows each progressive rate, income allocated to
+  that slab, slab tax and income remaining after slab tax, like a spreadsheet.
+  It uses taxable income after deductions, rounded to the nearest ₹10, and
+  includes zero-income slabs. Its after-tax column is not take-home salary:
+  rebates, surcharge, cess and payroll deductions are applied separately.
+  Both API result objects must include `slabs`; deploy the matching backend
+  update before this frontend.
+  Monthly results show gross minus total deductions, then itemized deductions;
+  zero-value ESPP, insurance and other payroll rows are omitted. Annual/bonus
+  estimates and annual tax workings are separate, initially collapsed sections.
+  The tax section retains the slab table, professional-tax explanation, cess
+  breakdown and alternative-regime annual tax comparison. Cess is 4% of income tax after rebates,
+  marginal relief and surcharge, not salary, and is already included in income
+  tax. Monthly professional tax is shown as an annualized average; Karnataka's
+  actual February deduction differs. Annual in-hand explicitly reconciles total
+  target cash less total deductions; no cess or professional tax is counted twice.
   Annual incentive plans support one annual payout or four equal quarterly
   payouts within the same tax year. The input always represents the full annual
   incentive, not one quarter's amount. Net incentive subtracts incremental tax:
@@ -128,6 +149,15 @@ Icons were generated from `public/5-icon-light.svg` using
   payout size, not annual tax. Extra PF/ESPP is not applied to the incentive.
   Regular monthly take-home now spreads only fixed-salary tax over 12 months;
   incentive tax is allocated to incentive payouts to avoid double-counting.
+  Choose **Use payslip TDS** to replace that monthly tax estimate
+  with the payslip's total income-tax withholding, already including cess.
+  The server returns the applied `monthlyTds` and uses it only for monthly
+  take-home; annual tax, annual in-hand, annual monthly average and AIP estimates
+  remain unchanged. Actual TDS can reflect prior tax paid and remaining payroll
+  months, so actual monthly in-hand multiplied by 12 need not reconcile to
+  estimated annual in-hand. Gross is still annual fixed salary divided by 12,
+  and professional tax remains an annualized monthly average. Old saved settings
+  retain estimated mode. Actual TDS defaults to zero, never a personal payslip value.
   Annual in-hand and the monthly average still include the incentive and all
   annual tax. Rounding may adjust the last quarterly payout. Actual employer
   TDS timing may differ. Negative net incentive impacts are shown, not clamped.
